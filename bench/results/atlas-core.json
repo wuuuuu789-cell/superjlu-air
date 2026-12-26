@@ -1,0 +1,377 @@
+{
+ "target": "atlas-core",
+ "env": {
+  "date": "2026-12-09T00:15:39.749Z",
+  "git": "c14bf61",
+  "node": "v26.3.0",
+  "python": "3.13.12 OpenSSL 3.5.5 27 Jan 2026",
+  "os": "Darwin 27.0.0 arm64",
+  "cpu": "Apple M5 Pro",
+  "cpus": 15,
+  "memGB": 24,
+  "loadavg": [
+   4.75,
+   3.5,
+   2.98
+  ]
+ },
+ "iterations": 5,
+ "scenarios": {
+  "local-0": {
+   "id": "local-0",
+   "route": "direct",
+   "rttMs": 0,
+   "vpnRttMs": 0,
+   "initMs": {
+    "n": 5,
+    "median": 0.1,
+    "min": 0.09,
+    "max": 2.83,
+    "mean": 0.64,
+    "p90": 2.83
+   },
+   "loginMs": {
+    "n": 5,
+    "median": 5.69,
+    "min": 4.81,
+    "max": 29.4,
+    "mean": 10.28,
+    "p90": 29.4
+   },
+   "loginRequests": {
+    "n": 5,
+    "median": 10,
+    "min": 10,
+    "max": 10,
+    "mean": 10,
+    "p90": 10
+   },
+   "syncMs": {
+    "n": 5,
+    "median": 16.16,
+    "min": 14.75,
+    "max": 37.65,
+    "mean": 20.13,
+    "p90": 37.65
+   },
+   "syncRequests": {
+    "n": 5,
+    "median": 28,
+    "min": 28,
+    "max": 28,
+    "mean": 28,
+    "p90": 28
+   },
+   "modules": {
+    "schedule": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:39"
+    },
+    "grades": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:39"
+    },
+    "exams": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:39"
+    },
+    "calendar": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:39"
+    },
+    "periods": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:39"
+    },
+    "officialGpa": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:39"
+    },
+    "completion": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:39"
+    },
+    "plan": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:39"
+    },
+    "adjustments": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:39"
+    },
+    "notices": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:39"
+    }
+   },
+   "unrouted": []
+  },
+  "campus-30": {
+   "id": "campus-30",
+   "route": "direct",
+   "rttMs": 30,
+   "vpnRttMs": 30,
+   "initMs": {
+    "n": 5,
+    "median": 0.19,
+    "min": 0.09,
+    "max": 0.26,
+    "mean": 0.18,
+    "p90": 0.26
+   },
+   "loginMs": {
+    "n": 5,
+    "median": 287.2,
+    "min": 281.84,
+    "max": 293.72,
+    "mean": 286.78,
+    "p90": 293.72
+   },
+   "loginRequests": {
+    "n": 5,
+    "median": 10,
+    "min": 10,
+    "max": 10,
+    "mean": 10,
+    "p90": 10
+   },
+   "syncMs": {
+    "n": 5,
+    "median": 203.15,
+    "min": 168.79,
+    "max": 208.54,
+    "mean": 197.03,
+    "p90": 208.54
+   },
+   "syncRequests": {
+    "n": 5,
+    "median": 28,
+    "min": 28,
+    "max": 28,
+    "mean": 28,
+    "p90": 28
+   },
+   "modules": {
+    "schedule": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:40"
+    },
+    "grades": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:40"
+    },
+    "exams": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:40"
+    },
+    "calendar": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:40"
+    },
+    "periods": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:40"
+    },
+    "officialGpa": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:40"
+    },
+    "completion": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:40"
+    },
+    "plan": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:40"
+    },
+    "adjustments": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:40"
+    },
+    "notices": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:40"
+    }
+   },
+   "unrouted": []
+  },
+  "campus-80": {
+   "id": "campus-80",
+   "route": "direct",
+   "rttMs": 80,
+   "vpnRttMs": 80,
+   "initMs": {
+    "n": 5,
+    "median": 0.22,
+    "min": 0.18,
+    "max": 0.27,
+    "mean": 0.23,
+    "p90": 0.27
+   },
+   "loginMs": {
+    "n": 5,
+    "median": 740.39,
+    "min": 734.14,
+    "max": 741.85,
+    "mean": 739.14,
+    "p90": 741.85
+   },
+   "loginRequests": {
+    "n": 5,
+    "median": 10,
+    "min": 10,
+    "max": 10,
+    "mean": 10,
+    "p90": 10
+   },
+   "syncMs": {
+    "n": 5,
+    "median": 460.04,
+    "min": 451.07,
+    "max": 462.57,
+    "mean": 458.57,
+    "p90": 462.57
+   },
+   "syncRequests": {
+    "n": 5,
+    "median": 28,
+    "min": 28,
+    "max": 28,
+    "mean": 28,
+    "p90": 28
+   },
+   "modules": {
+    "schedule": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:43"
+    },
+    "grades": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:43"
+    },
+    "exams": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:43"
+    },
+    "calendar": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:43"
+    },
+    "periods": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:43"
+    },
+    "officialGpa": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:43"
+    },
+    "completion": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:43"
+    },
+    "plan": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:43"
+    },
+    "adjustments": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:43"
+    },
+    "notices": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:43"
+    }
+   },
+   "unrouted": []
+  },
+  "webvpn-80": {
+   "id": "webvpn-80",
+   "route": "webvpn",
+   "rttMs": 80,
+   "vpnRttMs": 80,
+   "initMs": {
+    "n": 5,
+    "median": 0.09,
+    "min": 0.09,
+    "max": 0.25,
+    "mean": 0.13,
+    "p90": 0.25
+   },
+   "loginMs": {
+    "n": 5,
+    "median": 896.85,
+    "min": 892.54,
+    "max": 899.38,
+    "mean": 895.95,
+    "p90": 899.38
+   },
+   "loginRequests": {
+    "n": 5,
+    "median": 11,
+    "min": 11,
+    "max": 11,
+    "mean": 11,
+    "p90": 11
+   },
+   "syncMs": {
+    "n": 5,
+    "median": 508.79,
+    "min": 502.27,
+    "max": 520.17,
+    "mean": 509.71,
+    "p90": 520.17
+   },
+   "syncRequests": {
+    "n": 5,
+    "median": 38,
+    "min": 38,
+    "max": 38,
+    "mean": 38,
+    "p90": 38
+   },
+   "modules": {
+    "schedule": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:49"
+    },
+    "grades": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:49"
+    },
+    "exams": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:49"
+    },
+    "calendar": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:49"
+    },
+    "periods": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:49"
+    },
+    "officialGpa": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:49"
+    },
+    "completion": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:49"
+    },
+    "plan": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:49"
+    },
+    "adjustments": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:49"
+    },
+    "notices": {
+     "status": "ok",
+     "at": "2026-12-09T08:15:49"
+    }
+   },
+   "unrouted": []
+  }
+ }
+}

@@ -1,0 +1,33 @@
+/* 登录：三样东西——账号、密码、一个黑色的大按钮；连接方式放在最后 */
+.login{display:flex;flex-direction:column;gap:var(--sp-5)}
+.login-form,.login-fields{display:flex;flex-direction:column;gap:var(--sp-4)}
+.login{--lf-h:max(52px,3.25rem)}
+html[data-form=desktop] .login{--lf-h:2.875rem}
+html .login .field-input{min-height:var(--lf-h);font-size:max(16px,1rem)}
+.login-route{display:flex;flex-direction:column;gap:var(--sp-2)}
+.login-route .seg{width:100%}
+.login-accounts{display:flex;flex-direction:column;gap:var(--sp-2)}
+.login-accounts .chip{padding-right:var(--sp-2)}
+.login-accounts .chip.on .chip-x{color:inherit}
+.login-pw{position:relative}
+.login-pw .field-input{padding-right:calc(var(--hit) + var(--sp-2))}
+/* 输入框之上只有标签：眼睛按钮按输入框自己的高度居中，出现错误说明时也不会跑位 */
+.login-pw .ibtn{position:absolute;right:6px;top:calc(var(--lh-subhead) + var(--sp-1-5) + var(--lf-h) / 2 - var(--hit) / 2);width:var(--hit);height:var(--hit);color:var(--ink3)}
+.login-pw .ibtn[aria-pressed=true]{color:var(--ink);background:none}
+.login-remember{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:var(--hit)}
+.login-passed{display:flex;align-items:center;gap:var(--sp-2);color:var(--ok);font-size:var(--fs-callout);font-weight:500}
+.login-progress{display:flex;flex-direction:column;gap:var(--sp-2);color:var(--ink2);font-size:var(--fs-callout)}
+.login-progress .progress{color:var(--ink);height:4px}
+html .login :is(#login-code,#login-captcha){font-size:1.75rem;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.32em;text-indent:.32em;text-align:center;min-height:max(64px,4rem)}
+.login-code .field-input::placeholder,#login-captcha::placeholder{font-size:var(--fs-body);font-weight:400;letter-spacing:normal}
+.login-captcha{display:flex;flex-direction:column;gap:var(--sp-3)}
+.login-captcha-img{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap}
+.login-captcha-img img,.login-captcha-img .skeleton{display:block;width:132px;height:50px;border-radius:var(--r-md);border:1px solid var(--line-strong);background:#fff;object-fit:contain}
+.login-resend{display:flex;align-items:center;gap:var(--sp-1);flex-wrap:wrap}
+.login-actions{display:flex;flex-direction:column-reverse;gap:var(--sp-2)}
+.login-actions .btn{min-height:52px;font-size:var(--fs-body)}
+html[data-form=desktop] .login-actions{flex-direction:row}
+html[data-form=desktop] .login-actions .btn{min-height:46px;flex:1}
+html[data-form=desktop] .login-actions .btn-primary{flex:2}
+.login .banner{margin:0}
+.login-foot{text-align:center}
