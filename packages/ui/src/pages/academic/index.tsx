@@ -221,9 +221,10 @@ function Body() {
               <p class="ac-big"><span class="ac-num num">{credit(c.totalEarned)}</span> <span class="ac-of num">/ {credit(c.totalRequired)} 学分</span></p>
               <Progress value={pct} more={c.totalRequired > 0 ? Math.min(left, inProgress) / c.totalRequired : 0} label="毕业学分完成进度" />
               <p class="ac-sum-foot t-footnote num">
-                {left === 0 && c.totalRequired > 0 ? <span class="ac-ok">已满足毕业学分</span> : <span>还差 {credit(left)} 学分</span>}
-                {inProgress > 0 && <span class="ac-inprog"> · 在修 {credit(inProgress)} 学分</span>}
-                <span class="ink3"> · {Math.round(pct * 100)}%</span>
+                <span class="ac-leg-done">已修 {credit(c.totalEarned)}</span>
+                {inProgress > 0 && <span class="ac-inprog">在修 {credit(inProgress)} 学分</span>}
+                <span class="ac-leg-left">{left === 0 && c.totalRequired > 0 ? <span class="ac-ok">已满足毕业学分</span> : `还差 ${credit(left)} 学分`}</span>
+                <span class="ink3">{Math.round(pct * 100)}%</span>
               </p>
             </section>
           )}

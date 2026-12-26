@@ -1,35 +1,35 @@
 /* 成绩页（按页懒加载：dist/pages/grades.css） */
 .gr-syncing{display:flex;align-items:center;gap:var(--sp-2);margin:0 0 var(--sp-2)}
-/* 汇总：主数字 → 三个次要数字 → 各学期柱图 → 范围 */
-.gr-sum{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-4);padding:var(--sp-2) 0 0;min-width:0}
-.gr-stats{display:grid;grid-template-columns:repeat(3,max-content);gap:var(--sp-3) var(--sp-8);margin:0;width:100%}
+/* 汇总仪表卡：Apple Health / Things 3 悬浮白卡 */
+.gr-sum{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-4);padding:var(--sp-5);border-radius:var(--r-xl);background:var(--surface);box-shadow:var(--sh-card),0 0 0 var(--hl) var(--glass-border);min-width:0}
+.gr-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-4) var(--sp-3);margin:0;width:100%}
 .gr-stat{display:flex;flex-direction:column-reverse;gap:2px;min-width:0}
 .gr-stat dt{font-size:var(--fs-footnote);line-height:var(--lh-footnote);color:var(--ink3)}
 .gr-stat dd{margin:0;font:600 var(--fs-title3)/1.3 var(--font-sans);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
-.gr-stat.big{grid-column:1/-1;flex-direction:column;gap:var(--sp-1)}
-.gr-stat.big dt{font-size:var(--fs-callout);line-height:var(--lh-callout);color:var(--ink2)}
-.gr-stat.big dd{font:var(--fw-display) 4.5rem/1 var(--ff-display);letter-spacing:-.055em;margin-left:-.03em}
+.gr-stat.big{grid-column:1/-1;flex-direction:column;gap:var(--sp-1);padding-bottom:var(--sp-3-5);border-bottom:var(--hl) solid var(--line)}
+.gr-stat.big dt{font-size:var(--fs-subhead);line-height:var(--lh-subhead);color:var(--ink2);font-weight:500}
+.gr-stat.big dd{font:600 4rem/1 var(--ff-display);letter-spacing:-.05em;margin-left:-.03em;color:var(--ink)}
 .gr-stat-sub{font-weight:400;color:var(--ink3)}
 html[data-big-text] .gr-stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,6.5em),max-content))}
 html[data-big-text] .gr-stat.big dd{font-size:2.5rem}
-.gr-link{display:inline-flex;align-items:center;gap:2px;min-height:var(--hit);margin:calc(var(--sp-2) * -1) 0;color:var(--ink2);text-align:left;border-radius:var(--r-sm)}
-.gr-link:hover{color:var(--ink)}
-.gr-link .icon{flex:none;color:var(--ink3)}
-/* 学期走势（也是学期筛选）：一条细线，数值直接标在点上；选中一个学期，其余退到背景 */
-.gr-chart{--top:1.75rem;--bot:1.75rem;position:relative;container-type:inline-size;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));width:calc(100% + var(--sp-2) * 2);height:8.5rem;margin:0 calc(-1 * var(--sp-2))}
-.gr-line{position:absolute;left:0;top:var(--top);width:100%;height:calc(100% - var(--top) - var(--bot));overflow:visible;fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.gr-bar{position:relative;min-width:0;border-radius:var(--r-field);font-size:min(.8125rem,calc(100cqi / var(--n) / 2.7));line-height:1.25rem;color:var(--ink3);transition:background-color var(--dur-fast)}
+.gr-link{display:inline-flex;align-items:center;gap:2px;min-height:var(--hit);margin:calc(var(--sp-2) * -1) 0;color:var(--accent);font-weight:500;text-align:left;border-radius:var(--r-sm)}
+.gr-link:hover{color:var(--accent-fill-press)}
+.gr-link .icon{flex:none;color:var(--accent)}
+/* 学期走势（也是学期筛选）：钴蓝细折线 + 选中态柔和蓝胶囊 */
+.gr-chart{--top:1.75rem;--bot:1.75rem;position:relative;container-type:inline-size;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));width:calc(100% + var(--sp-2));height:8.5rem;margin:0 calc(-1 * var(--sp-1));border-bottom:var(--hl) solid var(--line)}
+.gr-line{position:absolute;left:0;top:var(--top);width:100%;height:calc(100% - var(--top) - var(--bot));overflow:visible;fill:none;stroke:color-mix(in srgb,var(--accent) 42%,var(--line-strong));stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.gr-bar{position:relative;min-width:0;border-radius:var(--r-md);font-size:min(.8125rem,calc(100cqi / var(--n) / 2.7));line-height:1.25rem;color:var(--ink3);transition:background-color var(--dur-fast)}
 .gr-bar:hover{background:var(--hover)}
-.gr-bar[aria-pressed=true]{background:var(--hover)}
+.gr-bar[aria-pressed=true]{background:var(--accent-soft)}
 .gr-bar-t{position:absolute;inset:var(--top) 0 var(--bot)}
 .gr-dot{position:absolute;left:50%;width:0;height:0}
-.gr-dot i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--bg);transition:background-color var(--dur-base)}
-.gr-bar[aria-pressed=true] .gr-dot i{box-shadow:0 0 0 3px color-mix(in srgb,var(--bg),var(--ink) 4%)}
-.gr-bar-v{position:absolute;left:0;bottom:8px;transform:translateX(-50%);color:var(--ink);font-weight:500}
+.gr-dot i{position:absolute;left:-4.5px;top:-4.5px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--surface);transition:background-color var(--dur-base),transform var(--dur-fast)}
+.gr-bar[aria-pressed=true] .gr-dot i{transform:scale(1.25);box-shadow:0 0 0 3px var(--accent-soft)}
+.gr-bar-v{position:absolute;left:0;bottom:9px;transform:translateX(-50%);color:var(--ink);font-weight:600}
 .gr-bar-x{position:absolute;left:0;right:0;bottom:4px;text-align:center}
 .gr-chart:has([aria-pressed=true]) .gr-bar:not([aria-pressed=true]) i{background:var(--control)}
 .gr-chart:has([aria-pressed=true]) .gr-bar:not([aria-pressed=true]) .gr-bar-v{color:var(--ink3);font-weight:400}
-.gr-bar[aria-pressed=true] .gr-bar-x{color:var(--ink);font-weight:500}
+.gr-bar[aria-pressed=true] .gr-bar-x{color:var(--accent);font-weight:600}
 html[data-big-text] .gr-chart{height:10rem}
 .gr-scope-row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3)}
 .gr-rule-foot{display:inline-flex;align-items:center;gap:4px;min-height:var(--hit);color:var(--ink3)}
@@ -39,14 +39,15 @@ html[data-big-text] .gr-chart{height:10rem}
 .gr-preview-note,.gr-warn{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink2)}
 .gr-warn .icon{color:var(--warn);flex:none}
 .gr-scope-sheet .list-group:first-child{margin-top:0}
-/* 工具条与列表：不包容器，只用细线分行 */
-.gr-tools{margin:var(--sp-6) 0 var(--sp-4)}
-.gr-list{display:flex;flex-direction:column;gap:var(--sp-6)}
+/* 工具条与学期分组白卡 */
+.gr-tools{margin:var(--sp-4) 0 var(--sp-3)}
+.gr-list{display:flex;flex-direction:column;gap:var(--sp-5)}
 .gr-term{content-visibility:auto;contain-intrinsic-size:auto 560px}
-.gr-term-h{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:0 var(--sp-2);padding-bottom:var(--sp-1);font-size:var(--fs-callout);line-height:var(--lh-callout);font-weight:600}
+.gr-term-h{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:0 var(--sp-2);padding:0 var(--sp-3) var(--sp-2);font-size:var(--fs-footnote);line-height:var(--lh-footnote);font-weight:600;color:var(--ink3)}
+.gr-rows{background:var(--surface);border-radius:var(--r-xl);padding:0 var(--sp-4);box-shadow:var(--sh-card),0 0 0 var(--hl) var(--glass-border);overflow:hidden}
 .gr-row{border-top:var(--hl) solid var(--line)}
 .gr-row:first-child{border-top-color:transparent}
-.gr-row-in{display:flex;align-items:center;gap:var(--sp-3);min-height:calc(var(--hit) + 18px);padding:var(--sp-2-5) 0}
+.gr-row-in{display:flex;align-items:center;gap:var(--sp-3);min-height:calc(var(--hit) + 16px);padding:var(--sp-3) 0}
 label.gr-row-in{cursor:pointer}
 .gr-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .gr-name{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-1) var(--sp-2)}
@@ -68,7 +69,7 @@ html[data-form=desktop] .gr-cols .gr-tools{margin-top:var(--sp-2)}
 html[data-form=desktop] .gr-cols>.gr-editbar{grid-column:1/-1}
 html[data-form=desktop] .gr-stats{column-gap:var(--sp-6)}
 /* 编辑方案工具条（贴底） */
-.gr-editbar{position:sticky;bottom:var(--sp-4);z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin-top:var(--sp-4);padding:var(--sp-3) var(--sp-4);border-radius:var(--r-xl);background:var(--surface-raised);box-shadow:var(--sh-md),0 0 0 1px var(--glass-border)}
+.gr-editbar{position:sticky;bottom:var(--sp-4);z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin-top:var(--sp-4);padding:var(--sp-3) var(--sp-4);border-radius:var(--r-xl);background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.85);backdrop-filter:blur(22px) saturate(1.85);box-shadow:var(--sh-md),0 0 0 var(--hl) var(--glass-border)}
 .gr-editbar-n{flex:1 1 100%;color:var(--ink2)}
 .gr-editbar-bulk{display:flex;flex-wrap:wrap;gap:var(--sp-1);flex:1;margin-left:-8px}
 .gr-editbar-main{display:flex;gap:var(--sp-2);margin-left:auto}

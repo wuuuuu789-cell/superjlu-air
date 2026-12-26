@@ -15,6 +15,8 @@ export class NetworkClient implements SchoolClient {
   #sessions: Sessions;
   #refreshing = new WeakMap<CookieJar, Promise<boolean>>();
   #expired = new WeakSet<CookieJar>();
+  #vpnRefreshing = new WeakMap<CookieJar, Promise<boolean>>();
+  #vpnExpired = new WeakSet<CookieJar>();
   #entries = new WeakMap<CookieJar, Map<string, { pending: Promise<void>; cookie?: string }>>();
 
   constructor(transport: Transport, sessions: Sessions) {
@@ -44,22 +46,65 @@ export class NetworkClient implements SchoolClient {
       if (site && site !== 'college' && epoch !== this.#sessions.epoch) throw new SessionExpiredError(site);
       return response;
     };
+    let error: unknown;
     try {
       return await send(jar, recover);
-    } catch (error) {
-      if (error instanceof NetworkError && error.kind === 'need-vpn' && epoch === this.#sessions.epoch) {
-        await this.#sessions.markVpnExpired(vpnFence);
+    } catch (caught) {
+      error = caught;
+      if (caught instanceof NetworkError && caught.kind === 'need-vpn' && route === 'webvpn' && epoch === this.#sessions.epoch) {
+        if (!opts.raw && opts.followRedirects !== false && mayReplay(method, original, opts) &&
+            await this.#refreshVpn(jar, epoch, vpnFence) && epoch === this.#sessions.epoch) {
+          try {
+            return await send(this.#sessions.jar(route), recover);
+          } catch (retryError) {
+            error = retryError;
+          }
+        } else {
+          await this.#sessions.markVpnExpired(vpnFence);
+          throw caught;
+        }
       }
-      if (!(error instanceof SessionExpiredError) || !recover || epoch !== this.#sessions.epoch) throw error;
-      if (!mayReplay(method, original, opts)) throw error;
-      const service = error instanceof CasRedirect ? parseUrl(error.login.searchParams.get('service') ?? '') : null;
-      const target = service?.origin === IEDU_ORIGIN && !service.username && !service.password
-        ? service.href : CAS_SERVICE;
-      if (!await this.#refresh(route, jar, epoch, target, fence, vpnFence) || epoch !== this.#sessions.epoch) throw error;
-      await prepare?.();
-      if (epoch !== this.#sessions.epoch) throw error;
-      return send(this.#sessions.jar(route), false);
     }
+    if (error instanceof NetworkError && error.kind === 'need-vpn' && epoch === this.#sessions.epoch) {
+      await this.#sessions.markVpnExpired(vpnFence);
+    }
+    if (!(error instanceof SessionExpiredError) || !recover || epoch !== this.#sessions.epoch) throw error;
+    if (!mayReplay(method, original, opts)) throw error;
+    const service = error instanceof CasRedirect ? parseUrl(error.login.searchParams.get('service') ?? '') : null;
+    const target = service?.origin === IEDU_ORIGIN && !service.username && !service.password
+      ? service.href : CAS_SERVICE;
+    const activeJar = this.#sessions.jar(route);
+    if (!await this.#refresh(route, activeJar, epoch, target, fence, vpnFence) || epoch !== this.#sessions.epoch) throw error;
+    await prepare?.();
+    if (epoch !== this.#sessions.epoch) throw error;
+    return send(this.#sessions.jar(route), false);
+  }
+
+  #refreshVpn(stale: CookieJar, epoch: number, vpnFence?: string): Promise<boolean> {
+    if (this.#sessions.jar('webvpn') !== stale) return Promise.resolve(true);
+    if (this.#vpnExpired.has(stale)) return Promise.resolve(false);
+    const active = this.#vpnRefreshing.get(stale);
+    if (active) return active;
+    const pending = this.#exchangeVpn(stale, epoch, vpnFence).finally(() => this.#vpnRefreshing.delete(stale));
+    this.#vpnRefreshing.set(stale, pending);
+    return pending;
+  }
+
+  async #exchangeVpn(stale: CookieJar, epoch: number, vpnFence?: string): Promise<boolean> {
+    const jar = this.#sessions.withCas();
+    if (this.#sessions.hasCas(jar)) {
+      const { openVpn } = await import('../vpn/session.ts');
+      try {
+        await openVpn(this.#transport, jar);
+        if (epoch !== this.#sessions.epoch || this.#sessions.jar('webvpn') !== stale) return false;
+        return this.#sessions.refreshedVpn(jar, vpnFence);
+      } catch (caught) {
+        if (!(caught instanceof SessionExpiredError)) throw caught;
+      }
+    }
+    this.#vpnExpired.add(stale);
+    await this.#sessions.markVpnExpired(vpnFence);
+    return false;
   }
 
   #refresh(route: Route, stale: CookieJar, epoch: number, service: string, fence?: string, vpnFence?: string): Promise<boolean> {
@@ -95,6 +140,19 @@ export class NetworkClient implements SchoolClient {
         }
       }
       if (route === 'webvpn' && (isVpnHost(final.hostname) || final.searchParams.get('service') === VPN_SERVICE)) {
+        if (await this.#refreshVpn(stale, epoch, vpnFence) && epoch === this.#sessions.epoch) {
+          const fresh = this.#sessions.newJar();
+          fresh.import(this.#sessions.jar('webvpn').serialize());
+          this.#sessions.withCas(fresh);
+          const second = await this.#transport.request(fresh, route, 'GET', casLoginUrl(service), {
+            raw: true, headers: { Accept: 'text/html,*/*' },
+          });
+          if (epoch !== this.#sessions.epoch) return false;
+          const secondFinal = new URL(second.url);
+          if (secondFinal.origin === IEDU_ORIGIN && second.status === 200 && !await looksLikeLogin(secondFinal, second.text())) {
+            return this.#sessions.refreshed(route, fresh, fence);
+          }
+        }
         await this.#sessions.markVpnExpired(vpnFence);
         throw new NetworkError('need-vpn', '应用内 WebVPN 会话不可用，请重新连接。');
       }

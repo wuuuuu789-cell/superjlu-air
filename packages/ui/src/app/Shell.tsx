@@ -126,7 +126,7 @@ function TabView({ id, active, stack }: { id: TabId; active: boolean; stack: Rou
     const Sub = subPage(mod, id, r.name)!;
     return (
       <div class="stack-page pushed" key={r.name + i} ref={el => { els.current[i] = el; }} hidden={!exit && !vis(i)} inert={exit || i !== n ? true : undefined} data-depth={i} onPointerDown={exit ? undefined : edge}>
-        <div class="stack-bar"><button type="button" class="back-btn" onClick={pop}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href={platform.value === 'android' ? '#i-arrow-right' : '#i-chevron-left'} /></svg><span class="vh">{i === 1 ? '返回' + label : '返回'}</span></button></div>
+        <div class="stack-bar"><button type="button" class="back-btn" onClick={pop}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-left" /></svg><span class="vh">{i === 1 ? '返回' + label : '返回'}</span></button></div>
         <ErrorBoundary exit={{ label: '返回' + label, run: () => dispatch({ type: 'root', tab: id }) }}>
           <Sub tab={id} active={!exit && active && i === n} route={r} />
         </ErrorBoundary>

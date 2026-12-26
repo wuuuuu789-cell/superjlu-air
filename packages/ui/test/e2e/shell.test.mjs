@@ -133,8 +133,8 @@ test('主题：设置为深色 → html[data-theme=dark]，并通知宿主改窗
   await page.getByRole('radio', { name: '深色' }).click();
   await page.waitForSelector('html[data-theme=dark]');
   const chrome = await mock(page, () => window.__mockHost.calls.filter(c => c.op === 'ui.setChrome').map(c => c.args[0]).at(-1));
-  assert.deepEqual(chrome, { colorScheme: 'dark', background: '#121212', statusBar: 'light' });
-  assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'), '#121212');
+  assert.deepEqual(chrome, { colorScheme: 'dark', background: '#0C0E13', statusBar: 'light' });
+  assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'), '#0C0E13');
   await ctx.close();
 });
 

@@ -59,3 +59,31 @@ test('core-B23：WebVPN 门户 HTTP 503 保留状态码并报告服务端故障'
   await assert.rejects(openVpn(new Transport(fake.host), jar), (error: unknown) =>
     error instanceof NetworkError && error.status === 503 && /HTTP 503/.test(error.message));
 });
+
+test('WebVPN 过期但 CAS 仍有效时自动静默续期并恢复业务请求（含教务同时过期双重恢复）', async () => {
+  const fake = createFixtureServer();
+  fake.requireSecondFactor = false;
+  const net = createNetwork(fake.host, fake.persist);
+  assert.deepEqual(await net.vpn.start('student', 'good', true), { step: 'success', username: 'student' });
+  assert.equal(net.client.route, 'webvpn');
+  assert.equal((await net.client.emap('wdkb', 'modules/fixture/read.do')).code, '0');
+
+  // 仅 WebVPN 会话过期：自动通过 CAS 重建 WebVPN 隧道，业务请求无感成功
+  fake.invalidateVpn();
+  assert.equal((await net.client.emap('wdkb', 'modules/fixture/read.do')).code, '0');
+  assert.equal(net.session().vpn, 'ok');
+
+  // WebVPN 与教务会话同时过期但 CAS 有效：先静默续 WebVPN，再静默续教务
+  fake.invalidateVpn();
+  fake.invalidateJwxt();
+  assert.equal((await net.client.emap('wdkb', 'modules/fixture/read.do')).code, '0');
+  assert.equal(net.session().vpn, 'ok');
+  assert.equal(net.session().jwxt, 'ok');
+
+  // WebVPN 与 CAS 均失效：正确标记 VPN 过期并报错 need-vpn
+  fake.invalidateVpn();
+  fake.allowCas = false;
+  await assert.rejects(net.client.emap('wdkb', 'modules/fixture/read.do'), (error: unknown) =>
+    error instanceof NetworkError && error.kind === 'need-vpn');
+  assert.equal(net.session().vpn, 'expired');
+});

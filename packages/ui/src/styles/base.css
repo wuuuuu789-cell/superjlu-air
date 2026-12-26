@@ -12,9 +12,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;font-size:calc(var(--te
   --thumb:var(--surface-raised);--side-bg:var(--surface);--hl:1px}
 /* 分隔线：高分屏上是一个物理像素 */
 @media (min-resolution:1.5dppx){html{--hl:.5px}}
-/* 深色：侧边栏比内容区更暗，浮起来的更亮 */
-:root[data-theme=dark]{--thumb:color-mix(in srgb,var(--bg-sunken),var(--ink) 16%);--side-bg:color-mix(in srgb,var(--bg),black 28%)}
-html[data-platform=android]{--hit:var(--l-hit-target-android);--nav-h:var(--l-nav-bar-android);--tabbar-h:max(var(--l-tab-bar-android),calc(var(--icon) + .75rem + 24px))}
+/* 深色：侧边栏更沉静，分段滑块明显抬升一级以与下陷轨道区分 */
+:root[data-theme=dark]{--thumb:#2B3242;--side-bg:#090B10}
+html[data-platform=android]{--hit:var(--l-hit-target);--nav-h:var(--l-nav-bar-ios);--tabbar-h:max(var(--l-tab-bar-ios),calc(var(--icon) + .75rem + 22px))}
 html[data-form=desktop]{--hit:36px;--pad:var(--sp-8);--nav-h:var(--l-nav-bar-desktop)}
 html[data-platform=macos]{--top-inset:var(--l-title-bar)}
 body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:var(--fs-body);line-height:var(--lh-body);

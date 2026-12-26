@@ -26,7 +26,7 @@ export const ATLAS_REPO = 'https://github.com/sweetcornna/SuperJLU-atlas';
 export const ORIGINAL_REPO = 'https://github.com/Runa-Asahi/SuperJLU';
 const fail = (e: unknown) => { toast(classify(e).text, { kind: 'error' }); };
 const openUrl = (u: string) => ctx.host.open.url(u).catch(fail);
-const openLogin = (o?: { reason?: 'expired' }) => import('../login/index.tsx').then(m => m.openLogin(o)).catch(fail);
+const openLogin = (o?: { route?: 'direct' | 'webvpn'; reason?: 'expired' | null }) => import('../login/index.tsx').then(m => m.openLogin(o)).catch(fail);
 const ROUTE_OPTS = [{ value: 'direct' as const, label: '校园网直连' }, { value: 'webvpn' as const, label: '校外 WebVPN' }];
 const setPref = <K extends keyof Prefs>(k: K, v: Prefs[K]) => ctx.app.settings.set(k, v).catch(fail);
 
@@ -72,6 +72,7 @@ function AccountPage(_: PageProps) {
     } catch (e) { fail(e); } finally { setChecking(false); }
   }
   if (!st.account) return <div class="page more" />;
+  const expired = st.session.jwxt === 'expired' || (st.prefs.route === 'webvpn' && st.session.vpn === 'expired');
   return (
     <div class="page more account-page">
       <PageHeader title="账号" />
@@ -80,10 +81,15 @@ function AccountPage(_: PageProps) {
         <strong class="t-title2">{st.account.name ?? st.account.username}</strong>
         <span class="t-subhead ink2">{accountLine(st)}</span>
       </div>
-      <ListGroup footer="检查与教务系统的登录是否仍然有效；失效时会提示重新登录。">
+      <ListGroup header="会话与重登" footer="掉线或切换网络后，可直接点「重新登录」刷新会话（记住密码的账号无需重复输入）。">
+        <ListRow icon="user" title="重新登录" value={expired ? '已失效' : undefined} chevron onClick={() => void openLogin({ route: st.prefs.route, reason: expired ? 'expired' : null })} />
         {/* ui-B12：按钮文字始终是「验证教务会话」，验证中只换成转圈，结果用提示告知 */}
         <ListRow icon="check" title="验证教务会话" trailing={checking ? <Spinner size={18} label="正在验证" /> : undefined} disabled={checking} onClick={() => void verify()} />
       </ListGroup>
+      <section class="list-group" aria-labelledby="account-route-h">
+        <h2 id="account-route-h" class="list-head">连接方式</h2>
+        <div class="account-route-wrap"><Segmented label="连接方式" value={st.prefs.route} options={ROUTE_OPTS} onChange={v => void ctx.app.network.setRoute(v).catch(fail)} /></div>
+      </section>
       <ListGroup>
         <ListRow icon="logout" title="退出登录" danger onClick={openLogout} />
       </ListGroup>
@@ -357,10 +363,12 @@ function MorePage(_: PageProps) {
   const guide = widgetGuide(i.platform, i.capabilities);
   const androidSettings = i.platform === 'android' && (hasCap('widgets') || hasCap('background-sync'));
   const expired = !st.demo && !!st.account && st.session.jwxt === 'expired';
+  const vpnExpired = !st.demo && !!st.account && st.prefs.route === 'webvpn' && st.session.vpn === 'expired';
   return (
     <div class="page more">
-      <PageHeader title="更多" />
+      <PageHeader title="更多" showConnection />
       {expired && <Banner kind="warn" title="登录已过期" action={{ label: '重新登录', run: () => void openLogin({ reason: 'expired' }) }}>重新登录后才能同步和使用校园服务一键登录。</Banner>}
+      {!expired && vpnExpired && <Banner kind="warn" title="WebVPN 会话已过期" action={{ label: '重连 WebVPN', run: () => void openLogin({ route: 'webvpn', reason: 'expired' }) }}>校外 WebVPN 已断开，重新连接后才能同步和访问校内服务。</Banner>}
       {!st.network.online && <Banner kind="offline" title="当前离线">校园服务、检测连接和检查更新需要联网；其余设置照常可用。</Banner>}
       <AccountCard />
       {mobile && <StudyTiles />}

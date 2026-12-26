@@ -158,4 +158,24 @@ export class Sessions {
       return { ...latest, cas: renewed.cas, [route]: part };
     }, fence, 'jwxt');
   }
+
+  async refreshedVpn(jar: CookieJar, fence?: string): Promise<boolean> {
+    if (!this.username) return true;
+    return this.#write(latest => {
+      if (!latest.owner) return latest;
+      const cookies = jar.serialize().cookies;
+      const vpnCookies = cookies.filter(isVpn);
+      if (!vpnCookies.length) return latest;
+      const casCookies = cookies.filter(isCas);
+      const siteChecks = { ...latest.siteChecks };
+      delete siteChecks.vpn;
+      if (casCookies.length) delete siteChecks.cas;
+      return {
+        ...latest,
+        siteChecks,
+        vpn: { username: latest.owner, cookies: vpnCookies, state: 'ok' },
+        cas: casCookies.length ? { username: latest.owner, cookies: casCookies, state: 'ok' } : latest.cas,
+      };
+    }, fence, 'vpn');
+  }
 }

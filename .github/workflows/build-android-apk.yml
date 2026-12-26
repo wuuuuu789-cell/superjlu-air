@@ -1,0 +1,86 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      coexist:
+        description: '使用独立包名后缀 .air（可与原版 SuperJLU 共存安装）'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: apps/android/**/*.gradle*
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+
+      - name: Build Android Release APK
+        working-directory: apps/android
+        run: |
+          ARGS=(--no-daemon assembleRelease)
+          if [[ "${{ inputs.coexist }}" == "true" ]]; then
+            ARGS+=(-PappIdSuffix=.air)
+          fi
+          time ./gradlew "${ARGS[@]}"
+
+      - name: Sign APK (v2/v3) for direct installation
+        env:
+          MY_KEYSTORE_BASE64: ${{ secrets.MY_KEYSTORE_BASE64 }}
+          MY_KEYSTORE_PASSWORD: ${{ secrets.MY_KEYSTORE_PASSWORD }}
+          MY_KEY_ALIAS: ${{ secrets.MY_KEY_ALIAS }}
+          MY_KEY_PASSWORD: ${{ secrets.MY_KEY_PASSWORD }}
+        run: |
+          mkdir -p dist/android
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          SRC="apps/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          OUT="dist/android/SuperJLU-Air-Android.apk"
+          "$TOOLS/zipalign" -f 4 "$SRC" "$OUT"
+
+          WORK=$(mktemp -d "$RUNNER_TEMP/ks.XXXXXX")
+          trap 'rm -rf "$WORK"' EXIT
+          umask 077
+
+          if [[ -n "${MY_KEYSTORE_BASE64:-}" ]]; then
+            printf '%s' "$MY_KEYSTORE_BASE64" | base64 --decode > "$WORK/release.jks"
+            KS_PASS="$MY_KEYSTORE_PASSWORD"
+            KEY_ALIAS="${MY_KEY_ALIAS:-superjlu}"
+            KEY_PASS="${MY_KEY_PASSWORD:-$MY_KEYSTORE_PASSWORD}"
+          else
+            KS_PASS="superjlu-local-sign"
+            KEY_ALIAS="superjlu"
+            KEY_PASS="$KS_PASS"
+            keytool -genkeypair -v -keystore "$WORK/release.jks" -storetype PKCS12 \
+              -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=SuperJLU Personal Build, O=Personal"
+          fi
+
+          "$TOOLS/apksigner" sign --ks "$WORK/release.jks" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" \
+            --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
+            "$OUT"
+          "$TOOLS/apksigner" verify --verbose "$OUT"
+          ls -lh "$OUT"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: SuperJLU-Air-Android-APK
+          path: dist/android/SuperJLU-Air-Android.apk
+          if-no-files-found: error

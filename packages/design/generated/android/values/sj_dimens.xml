@@ -25,7 +25,7 @@
     <dimen name="sj_radius_xl">24dp</dimen>
     <dimen name="sj_radius_sheet">32dp</dimen>
     <dimen name="sj_radius_pill">999dp</dimen>
-    <dimen name="sj_text_large_title">24sp</dimen>
+    <dimen name="sj_text_large_title">28sp</dimen>
     <dimen name="sj_text_title1">28sp</dimen>
     <dimen name="sj_text_title2">22sp</dimen>
     <dimen name="sj_text_title3">17sp</dimen>

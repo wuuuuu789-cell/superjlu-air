@@ -86,21 +86,27 @@ test('没有系统菜单时：手机上的菜单也贴着按钮展开、不出�
   }
 });
 
-test('Android：整宽导航栏贴底、搜索在顶栏、列表没有右箭头；按下有涟漪，抬手后清掉', async () => {
+test('Android：悬浮毛玻璃胶囊底栏 + 独立搜索圆钮 + Apple 分组列表右箭头；点击连接胶囊可一键重登与切网', async () => {
   const { page, ctx, diag } = await open(browser, srv.url, { platform: 'android', motion: true }, VIEW.pixel);
   const bar = await page.locator('.tabbar').boundingBox(), { width, height } = VIEW.pixel.viewport;
-  assert.ok(bar.x === 0 && bar.width === width && Math.abs(bar.y + bar.height - height) < 1, JSON.stringify(bar));
-  assert.equal(await page.locator('.ask-btn').isVisible(), false);
-  await page.locator('.page.schedule .bar-ask').tap();
+  assert.ok(bar.x > 0 && bar.width < width && bar.y + bar.height < height, '悬浮胶囊底栏不贴死边缘：' + JSON.stringify(bar));
+  assert.equal(await page.locator('.ask-btn').isVisible(), true, '独立圆形搜索按钮可见');
+  await page.locator('.ask-btn').tap();
   await page.locator('.ask-input').waitFor();
-  await page.waitForTimeout(400);
-  assert.ok((await page.locator('.ask-input').boundingBox()).y < height / 4, '搜索框在顶部');
   await page.getByRole('button', { name: '关闭搜索' }).tap();
   await page.locator('.ask-input').waitFor({ state: 'detached' });
+  // 顶栏连接状态胶囊一键弹出连接与登录抽屉
+  await page.locator('.page.schedule .conn-pill').tap();
+  await page.locator('.conn-sheet').waitFor();
+  await page.locator('.conn-sheet').getByRole('button', { name: '重新登录' }).tap();
+  await page.locator('form.login').waitFor();
+  await page.locator('.layer[data-top] .sheet-close').tap();
+  await page.locator('form.login').waitFor({ state: 'detached' });
   await page.locator('.tab', { hasText: '更多' }).tap();
-  await page.locator('.ripple').first().waitFor({ state: 'attached' });
-  await page.waitForFunction(() => !document.querySelector('.ripple'));
-  assert.equal(await page.locator('.page.more .row-chev').first().isVisible(), false);
+  await page.locator('.page.more .row-chev').first().waitFor();
+  assert.equal(await page.locator('.page.more .row-chev').first().isVisible(), true, 'Apple 风格设置列表保留右箭头');
+  await page.locator('.account-card .account-row').tap();
+  assert.equal(await page.locator('.account-page').getByRole('button', { name: /重新登录/ }).count(), 1, '账号页直接提供常驻重新登录入口');
   await clean(diag, ctx);
 });
 
@@ -152,27 +158,21 @@ test('Android 预测性返回：手势途中露出下层页，取消弹回，完
   await clean(diag, ctx);
 });
 
-test('Android 壁纸配色：只染容器，文字与按钮不变，深浅色下说明文字仍达 4.5:1；没有配色时用默认灰', async () => {
+test('Android 锁定 Apple / Things 3 极简调色板：不被壁纸杂色污染，深浅色下文字对比度均 ≥ 4.5:1', async () => {
   const lum = c => { const v = c.map(x => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  // 高彩度壁纸也要过：Android 的 neutral1 / accent2 明度固定（T95 / T90 / T20 / T10 / T30）
-  for (const tones of ['f0f0f7,dbe2f9,2f3036,1a1b20,3f4759', 'fbeeec,ffdad4,362f2e,201a19,5d3f3b', 'eef2e9,d5e8cf,2e312c,191d17,3b4b38'])
-    for (const scheme of ['light', 'dark']) {
-      const { page, ctx, diag } = await open(browser, srv.url, { platform: 'android', scheme, extra: 'tones=' + tones }, VIEW.pixel);
-      const c = await page.evaluate(() => {
-        const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-        const px = v => { const d = document.createElement('i'); d.style.color = v; document.body.append(d); cv.fillStyle = getComputedStyle(d).color; cv.fillRect(0, 0, 1, 1); d.remove(); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3); };
-        return Object.fromEntries(['bg', 'ink', 'ink2', 'ink3', 'bg-sunken', 'surface', 'pill', 'accent-fill'].map(k => [k, px(`var(--${k})`)]));
-      });
-      assert.ok(await page.evaluate(() => document.documentElement.hasAttribute('data-tones')));
-      assert.deepEqual(c['accent-fill'], scheme === 'dark' ? [255, 255, 255] : [13, 13, 13]);
-      for (const s of ['bg-sunken', 'surface']) for (const t of ['ink', 'ink2', 'ink3']) assert.ok(ratio(c[t], c[s]) >= 4.5, `${tones} ${scheme} ${t}/${s} ${ratio(c[t], c[s]).toFixed(2)}`);
-      assert.ok(ratio(c.ink, c.pill) >= 7);
-      await clean(diag, ctx);
-    }
-  const { page, ctx } = await open(browser, srv.url, { platform: 'android' }, VIEW.pixel);
-  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-tones')), false);
-  await ctx.close();
+  for (const scheme of ['light', 'dark']) {
+    const { page, ctx, diag } = await open(browser, srv.url, { platform: 'android', scheme, extra: 'tones=fbeeec,ffdad4,362f2e,201a19,5d3f3b' }, VIEW.pixel);
+    const c = await page.evaluate(() => {
+      const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const px = v => { const d = document.createElement('i'); d.style.color = v; document.body.append(d); cv.fillStyle = getComputedStyle(d).color; cv.fillRect(0, 0, 1, 1); d.remove(); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      return Object.fromEntries(['bg', 'ink', 'ink2', 'ink3', 'bg-sunken', 'surface', 'accent-fill', 'on-accent'].map(k => [k, px(`var(--${k})`)]));
+    });
+    assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-tones')), false, '不启用壁纸动态染底');
+    for (const s of ['bg', 'bg-sunken', 'surface']) for (const t of ['ink', 'ink2', 'ink3']) assert.ok(ratio(c[t], c[s]) >= 4.5, `${scheme} ${t}/${s} ${ratio(c[t], c[s]).toFixed(2)}`);
+    assert.ok(ratio(c['on-accent'], c['accent-fill']) >= 4.5, `${scheme} on-accent/accent-fill`);
+    await clean(diag, ctx);
+  }
 });
 
 test('macOS 侧栏材质：深浅色下侧栏与页面底都透明；顶部空白处按下请求拖动，双击缩放，点按钮不触发', async () => {

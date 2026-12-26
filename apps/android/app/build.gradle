@@ -3,6 +3,7 @@ plugins {
 }
 
 def pkg = 'io.github.sweetcornna.superjlu'
+def appIdSuffix = providers.gradleProperty('appIdSuffix').orNull
 def signingValue = { name -> providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull }
 
 android {
@@ -10,6 +11,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = pkg
+        if (appIdSuffix) applicationIdSuffix = appIdSuffix
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = pkg + '.HostRegression'

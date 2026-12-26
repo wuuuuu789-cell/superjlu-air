@@ -1,19 +1,19 @@
-/* 空教室：查询表单（节次 1–14 网格、校区/楼宇/座位胶囊）、结果按楼分组成磁贴、全天视图表格。桌面两栏（表单固定在左）。只用 tokens 变量。 */
-#rooms-form-card{background:none;padding:0;border-radius:0}
-.rooms-form{display:flex;flex-direction:column;gap:var(--sp-6)}
+/* 空教室：Apple 风格悬浮表单卡 + 悬浮教室磁贴 + 清爽全天占用表 */
+#rooms-form-card{background:var(--surface);padding:var(--sp-5);border-radius:var(--r-xl);box-shadow:var(--sh-card),0 0 0 var(--hl) var(--glass-border)}
+.rooms-form{display:flex;flex-direction:column;gap:var(--sp-5)}
 .rooms-form fieldset{border:0;margin:0;padding:0;min-width:0}
-.rooms-form legend{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);width:100%;min-height:24px;margin-bottom:var(--sp-2-5);padding:0;font-weight:600;font-size:var(--fs-callout);line-height:var(--lh-callout)}
+.rooms-form legend{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);width:100%;min-height:24px;margin-bottom:var(--sp-2-5);padding:0;font-weight:600;font-size:var(--fs-subhead);line-height:var(--lh-subhead);color:var(--ink2)}
 .rooms-form legend .note{font-weight:400}
-.rfav-btn{margin:-6px -10px -6px 0;padding:0 10px;color:var(--ink2);font-weight:400}
+.rfav-btn{margin:-6px -10px -6px 0;padding:0 10px;color:var(--accent);font-weight:500}
 .pgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 html[data-big-text] .pgrid{grid-template-columns:repeat(auto-fill,minmax(3.5em,1fr))}
-.rcell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px;padding:2px 0;border-radius:var(--r-md);background:var(--bg-sunken);color:var(--ink);font-variant-numeric:tabular-nums;transition:background-color var(--dur-fast),color var(--dur-fast),transform var(--dur-instant)}
+.rcell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px;padding:2px 0;border-radius:var(--r-md);background:var(--bg-sunken);color:var(--ink);font-variant-numeric:tabular-nums;transition:background-color var(--dur-fast),color var(--dur-fast),box-shadow var(--dur-fast),transform var(--dur-instant)}
 .rcell:active{transform:scale(var(--ps))}
-.rcell b{font-size:1rem;font-weight:500;line-height:1.2}
+.rcell b{font-size:1rem;font-weight:600;line-height:1.2}
 .rcell small{font-size:.625rem;color:var(--ink3);line-height:1.2}
 .rcell:hover{background:color-mix(in srgb,var(--bg-sunken),var(--ink) 6%)}
 .rcell:hover:not([aria-pressed=true]) small{color:var(--ink2)} /* UI4-P3-2：悬停底色变化后 ink3 对比度不够 */
-.rcell[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}
+.rcell[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);box-shadow:0 2px 6px color-mix(in srgb,var(--accent-fill) 28%,transparent)}
 /* UI4-P3-2：选中节次的开始时间直接用 onAccent（不用 opacity 淡化） */
 .rcell[aria-pressed=true] small{color:inherit}
 .ppresets{margin-top:var(--sp-2-5)}
@@ -29,16 +29,16 @@ html[data-form=mobile] .rooms-sum .note{display:none} /* 条件已在上面的�
 html[data-form=mobile] .rooms-scope[aria-expanded=false]+.rooms-results .rooms-sum{margin-top:0}
 .rooms-sum h2{font:var(--fw-title2) var(--fs-title2)/var(--lh-title2) var(--ff-title2);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .rooms-results{min-width:0}
-/* 每间教室一块磁贴：组标题已经写了楼名，磁贴里只写房间号（读屏仍读全名）、类型、座位数 */
-.rtiles{margin:var(--sp-6) 0 0}
-.rtiles .list-head{padding:0 0 var(--sp-2-5);color:var(--ink);font-size:var(--fs-callout);line-height:var(--lh-callout);font-weight:600}
+/* 每间教室一块悬浮白卡磁贴 */
+.rtiles{margin:var(--sp-5) 0 0}
+.rtiles .list-head{padding:0 var(--sp-1) var(--sp-2-5);color:var(--ink2);font-size:var(--fs-subhead);line-height:var(--lh-subhead);font-weight:600}
 .rgroup-head{display:flex;align-items:center;gap:var(--sp-1)}
-.rgroup-head .icon{color:var(--ink)}
+.rgroup-head .icon{color:var(--accent)}
 .rgroup-head .ink3{font-weight:400}
-.rtiles .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,6.25rem),1fr));gap:var(--sp-2);background:none;border-radius:0;overflow:visible}
-.rtiles .row{flex-direction:column;align-items:flex-start;gap:var(--sp-2);min-height:0;padding:var(--sp-3) var(--sp-3-5) var(--sp-3-5);border-radius:var(--r-field);background:var(--bg-sunken);transition:background-color var(--dur-fast),transform var(--dur-instant)}
+.rtiles .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,6.5rem),1fr));gap:var(--sp-2-5);background:none;border-radius:0;box-shadow:none;overflow:visible}
+.rtiles .row{flex-direction:column;align-items:flex-start;gap:var(--sp-2);min-height:0;padding:var(--sp-3-5) var(--sp-3-5);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--sh-card),0 0 0 var(--hl) var(--glass-border);transition:background-color var(--dur-fast),box-shadow var(--dur-fast),transform var(--dur-instant)}
 .rtiles .row+.row::before{content:none}
-.rtiles .row-btn:hover{background:color-mix(in srgb,var(--bg-sunken),var(--ink) 5%)}
+.rtiles .row-btn:hover{background:var(--surface-raised);box-shadow:var(--sh-md),0 0 0 var(--hl) var(--glass-border)}
 .rtiles .row-btn:active{transform:scale(var(--ps))}
 .rtiles .row-text{flex:1;width:100%}
 html[data-big-text] .rtiles .row{flex-wrap:nowrap}

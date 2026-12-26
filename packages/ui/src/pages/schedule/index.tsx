@@ -21,8 +21,9 @@ const sheetFail = (e: unknown) => toast(errorText(e, '没能打开课程窗口�
 function openCourseDetail(s: Session, week: number) { sheets().then(m => m.openCourseDetail(s, week), sheetFail); }
 function openCourseForm(init: FormInit) { sheets().then(m => m.openCourseForm(init), sheetFail); }
 
-/** 登录页按需加载（不进首屏）。 */
-const openLoginLazy = (o?: { reason?: 'expired' }) => { import('../login/index.tsx').then(m => m.openLogin(o), e => toast(errorText(e, '登录页加载失败，请重试'), { kind: 'error' })); };
+/** 登录与连接面板按需加载（不进首屏）。 */
+const openLoginLazy = (o?: { route?: 'direct' | 'webvpn'; reason?: 'expired' }) => { import('../login/index.tsx').then(m => m.openLogin(o), e => toast(errorText(e, '登录页加载失败，请重试'), { kind: 'error' })); };
+const openConnLazy = () => { import('../login/connection.tsx').then(m => m.openConnectionSheet(), e => toast(errorText(e, '无法打开连接面板，请重试'), { kind: 'error' })); };
 
 // 周 / 日视图（手机）：上次用的记在 host.prefs；日视图按需加载，记的是日视图时在首帧前先取好
 const VIEW_PREF = 'ui-schedule-view';
@@ -161,11 +162,13 @@ export default function SchedulePage({ active }: PageProps) {
       { value: 'term', label: '设置开学日期', icon: 'clock' },
       ...(hasCap('file-save') ? [{ value: 'ics', label: '导出到日历（.ics）', icon: 'download' as const }] : []),
       ...(st.account ? [{ value: 'sync', label: '同步课表', icon: 'sync' as const, ...(desk ? { hint: '⌘R' } : {}) }] : []),
+      ...(!st.demo ? [{ value: 'conn', label: st.account ? '连接与重新登录' : '登录账号', icon: 'user' as const }] : []),
     ], '课表操作');
     if (v === 'add') openCourseForm({ week });
     else if (v === 'today') go(curWeek!, true);
     else if (v === 'term') setTermStartSheet();
     else if (v === 'sync') void runCommand('sync');
+    else if (v === 'conn') { if (st.account) openConnLazy(); else openLoginLazy(); }
     else if (v === 'adj') { const on = !st.prefs.applyAdjustments; await app.settings.set('applyAdjustments', on); toast(on ? '已开启，调课会显示在课表上' : '已关闭，课表按教务原始安排显示'); }
     else if (v === 'ics') {
       try {
@@ -193,6 +196,7 @@ export default function SchedulePage({ active }: PageProps) {
   };
   const header = (
     <PageHeader
+      showConnection
       title={hasGrid ? <button type="button" class="wk-title" aria-label={`第 ${week} 周，选择周次`} onClick={pickWeek}>第 {week} 周<Icon name="chevron-down" size="sm" /></button> : '课表'}
       subtitle={hasGrid ? <>{Day ? monthDay(day) + ' ' + weekdayLabel(dow) : range}{(Day ? day === today.value : rel) && <span class={cur ? 'rel cur' : 'rel'}> · {Day ? '今天' : rel}</span>}</> : undefined}
       actions={hasGrid ? (
@@ -244,13 +248,25 @@ export default function SchedulePage({ active }: PageProps) {
     </div>
   );
 
+  const jwxtExpired = !!st.account && !st.demo && st.session.jwxt === 'expired';
+  const vpnExpired = !!st.account && !st.demo && st.prefs.route === 'webvpn' && st.session.vpn === 'expired';
+
   return (
     <div class="page schedule" data-active={active ? '' : undefined}>
       {header}
-      {sync.status === 'error' && sync.error && (
-        <Banner kind={sync.error.code === 'offline' ? 'offline' : 'warn'} title={sync.error.code === 'session-expired' ? '登录已过期' : '课表同步失败'}
-          action={sync.error.code === 'session-expired' ? { label: '重新登录', run: () => openLoginLazy({ reason: 'expired' }) } : st.account ? { label: '重试', run: () => { app.sync.module('schedule').catch(e => toast(errorText(e), { kind: 'error' })); } } : undefined}>
-          {sync.error.message}
+      {sync.status === 'error' && sync.error ? (
+        <Banner kind={sync.error.code === 'offline' ? 'offline' : 'warn'} title={sync.error.code === 'session-expired' ? '登录已过期' : sync.error.code === 'need-vpn' ? '需要校园网或 WebVPN' : '课表同步失败'}
+          action={sync.error.code === 'session-expired'
+            ? { label: '重新登录', run: () => openLoginLazy({ reason: 'expired' }) }
+            : sync.error.code === 'need-vpn'
+              ? { label: '重连 WebVPN', run: () => openLoginLazy({ route: 'webvpn', reason: 'expired' }) }
+              : st.account ? { label: '重试', run: () => { app.sync.module('schedule').catch(e => toast(errorText(e), { kind: 'error' })); } } : undefined}>
+          {sync.error.code === 'session-expired' ? sync.error.message.replace(/^登录已过期[，。；:\s]*/, '') || '当前显示上次同步的课表' : sync.error.message}
+        </Banner>
+      ) : (jwxtExpired || vpnExpired) && (
+        <Banner kind="warn" title={vpnExpired && !jwxtExpired ? 'WebVPN 会话已过期' : '登录已过期'}
+          action={{ label: vpnExpired && !jwxtExpired ? '重连 WebVPN' : '重新登录', run: () => openLoginLazy({ route: vpnExpired ? 'webvpn' : st.prefs.route, reason: 'expired' }) }}>
+          {vpnExpired && !jwxtExpired ? '校外 WebVPN 已断开，重新连接后可继续同步；本地课表仍可离线查看。' : '教务登录已失效，点右侧按钮即可一键重新登录；本地课表仍可离线查看。'}
         </Banner>
       )}
       {sync.status === 'running' && st.slots.length > 0 && <div class="sync-line" role="status" aria-label="正在同步课表"><Progress value={null} /></div>}

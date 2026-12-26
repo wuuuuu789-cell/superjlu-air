@@ -1,16 +1,22 @@
-/* 学业页（按页懒加载：dist/pages/academic.css）。主数字 = 已修学分；进度条深色段是已修、浅色段是在修；课组平铺 */
-.ac-sum{display:flex;flex-direction:column;align-items:flex-start;padding:var(--sp-2) 0 0}
-.ac-label{font-size:var(--fs-callout);line-height:var(--lh-callout);color:var(--ink2)}
+/* 学业页：悬浮学分进度仪表卡 + 精致指标磁贴 + 培养方案分组白卡 */
+.ac-sum{display:flex;flex-direction:column;align-items:flex-start;padding:var(--sp-5);border-radius:var(--r-xl);background:var(--surface);box-shadow:var(--sh-card),0 0 0 var(--hl) var(--glass-border)}
+.ac-label{font-size:var(--fs-subhead);line-height:var(--lh-subhead);color:var(--ink2);font-weight:500}
 .ac-big{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--sp-2);margin:var(--sp-1) 0 0}
-.ac-num{font:var(--fw-display) 4.5rem/1 var(--ff-display);letter-spacing:-.055em;margin-left:-.03em}
+.ac-num{font:600 3.75rem/1 var(--ff-display);letter-spacing:-.05em;margin-left:-.03em}
 .ac-of{font-size:var(--fs-body);color:var(--ink3)}
-.ac-sum .progress{align-self:stretch;height:10px;margin-top:var(--sp-5)}
-.ac-sum-foot{margin-top:var(--sp-2-5);color:var(--ink2);font-size:var(--fs-subhead);line-height:var(--lh-subhead)}
+.ac-sum .progress{align-self:stretch;height:10px;margin-top:var(--sp-4-5);color:var(--accent)}
+.ac-sum-foot{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);margin-top:var(--sp-2-5);color:var(--ink2);font-size:var(--fs-footnote);line-height:var(--lh-footnote)}
+.ac-leg-done,.ac-inprog,.ac-leg-left{display:inline-flex;align-items:center;gap:6px}
+.ac-leg-done::before,.ac-inprog::before,.ac-leg-left::before{content:"";width:7px;height:7px;border-radius:50%;flex:none}
+.ac-leg-done::before{background:var(--accent)}
+.ac-inprog::before{background:color-mix(in srgb,var(--accent) 42%,var(--surface))}
+.ac-leg-left::before{background:var(--line-strong)}
 html[data-big-text] .ac-num{font-size:2.5rem}
-.ac-tree{margin:var(--sp-10) 0 0}
-.ac-tree-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--sp-2);margin-bottom:var(--sp-1)}
+.ac-tree{margin:var(--sp-8) 0 0}
+.ac-tree-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--sp-2);padding:0 var(--sp-2) var(--sp-2)}
 .ac-tree-head h2,.ac-ogpa h2{font:var(--fw-title3) var(--fs-title3)/var(--lh-title3) var(--ff-title3);letter-spacing:-.01em}
-.ac-tree .list-foot{padding:var(--sp-4) 0 0}
+.ac-tree .list-foot{padding:var(--sp-3) var(--sp-2) 0}
+.ac-groups.ac-root{background:var(--surface);border-radius:var(--r-xl);padding:0 var(--sp-4);box-shadow:var(--sh-card),0 0 0 var(--hl) var(--glass-border);overflow:hidden}
 .ac-courses{display:flex;flex-direction:column;padding-left:calc(26px + var(--depth-pad,0px))}
 .ac-course{display:flex;align-items:center;gap:var(--sp-3);min-height:var(--l-row-min-height);padding:var(--sp-2-5) 0}
 .ac-course+.ac-course{border-top:var(--hl) solid var(--line)}
@@ -25,13 +31,14 @@ html[data-form=desktop] .ac-cols{display:grid;grid-template-columns:minmax(0,1fr
 html[data-form=desktop] .ac-sum{grid-area:sum}
 html[data-form=desktop] .ac-ogpa{grid-area:ogpa;position:sticky;top:calc(var(--nav-h) + var(--sp-2));margin-top:var(--sp-2)}
 html[data-form=desktop] .ac-tree{grid-area:tree}
-/* 官方绩点：数字在上、名称在下，两列平铺 */
-.ac-ogpa{margin:var(--sp-10) 0 0}
-.ac-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,8.5rem),1fr));gap:var(--sp-4) var(--sp-4);margin:var(--sp-4) 0 0}
-.ac-stats>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;min-width:0}
+/* 官方绩点：Apple Health 统一两列分组白卡 + 0.5px 内部十字细分隔线（告别碎片化盒子汤） */
+.ac-ogpa{margin:var(--sp-6) 0 0}
+.ac-ogpa h2{padding:0 var(--sp-2)}
+.ac-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--hl);margin:var(--sp-2-5) 0 0;border-radius:var(--r-xl);background:var(--line);box-shadow:var(--sh-card),0 0 0 var(--hl) var(--glass-border);overflow:hidden}
+.ac-stats>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:3px;min-width:0;padding:var(--sp-3-5) var(--sp-4);background:var(--surface)}
 .ac-stats dt{font-size:var(--fs-footnote);line-height:var(--lh-footnote);color:var(--ink3);text-wrap:balance}
-.ac-stats dd{margin:0;font-size:1.25rem;line-height:1.625rem;font-weight:500;letter-spacing:-.02em}
-.ac-ogpa .list-foot{padding:var(--sp-4) 0 0}
+.ac-stats dd{margin:0;font-size:1.375rem;line-height:1.75rem;font-weight:600;letter-spacing:-.025em}
+.ac-ogpa .list-foot{padding:var(--sp-2-5) var(--sp-2) 0}
 .ac-job{display:flex;flex-direction:column;gap:var(--sp-3);margin-bottom:var(--sp-5)}
 .ac-job-row{display:flex;align-items:flex-start;gap:var(--sp-3)}
 .ac-job-icon.warn{color:var(--warn)}
@@ -57,7 +64,7 @@ html[data-big-text] .ac-group-head{flex-wrap:wrap}
 html[data-big-text] .ac-group-main{flex-basis:6em}
 html[data-big-text] .ac-group-name{white-space:normal}
 html[data-big-text] .ac-group-num{margin-left:auto}
-.ac-group-main .progress{height:4px;max-width:360px}
+.ac-group-main .progress{height:5px;max-width:360px;color:var(--accent)}
 .ac-group-num{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none;text-align:right}
 .ac-earned{font-weight:500}
 .ac-ok{color:var(--ok)}

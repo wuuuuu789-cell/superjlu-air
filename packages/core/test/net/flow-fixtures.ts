@@ -30,8 +30,10 @@ export function createFixtureServer(debug = true, usernames = ['student']) {
   const owned = usernames.length > 1;
   const sessionCookie = (name: string) => 'edu-' + generation + (owned ? '-' + name : '');
   let generation = 0;
+  let vpnGeneration = 0;
   let webvpn = false;
   let portal = false;
+  const vpnCookie = () => (vpnGeneration === 0 ? 'ok' : 'ok-' + vpnGeneration);
   let exchanges = 0;
   let lastService = IEDU + '/';
   const headers = (request: HttpRequest) => Object.fromEntries(request.headers.map(([name, value]) => [name.toLowerCase(), value]));
@@ -50,6 +52,7 @@ export function createFixtureServer(debug = true, usernames = ['student']) {
     rejectCaptcha: false,
     expiredJwxtAsHtml: false,
     invalidateJwxt() { generation++; },
+    invalidateVpn() { webvpn = false; vpnGeneration++; },
     host: {
       info: async () => ({ debug }) as Awaited<ReturnType<HostBridge['info']>>,
       image: recordedImage,
@@ -124,7 +127,7 @@ export function createFixtureServer(debug = true, usernames = ['student']) {
 
         if (url.origin === IEDU) {
           const viaVpn = school.hostname !== url.hostname;
-          if (viaVpn && !cookie.includes('VPN=ok')) return redirect(VPN + '/login');
+          if (viaVpn && !cookie.includes(`VPN=${vpnCookie()}`)) return redirect(VPN + '/login');
           if (url.searchParams.has('ticket')) {
             const ticket = url.searchParams.get('ticket')!;
             const username = tickets.get(ticket);
@@ -160,11 +163,11 @@ export function createFixtureServer(debug = true, usernames = ['student']) {
           if (url.pathname === '/login' && url.searchParams.has('ticket')) {
             assert.ok(tickets.delete(url.searchParams.get('ticket')!));
             webvpn = true;
-            return redirect('/', 'VPN=ok; Path=/; Secure');
+            return redirect('/', `VPN=${vpnCookie()}; Path=/; Secure`);
           }
           if (url.pathname === '/') {
             portal = true;
-            return webvpn && cookie.includes('VPN=ok')
+            return webvpn && cookie.includes(`VPN=${vpnCookie()}`)
               ? reply(200, '资源门户')
               : redirect(VPN + '/login');
           }

@@ -35,6 +35,23 @@ function applyPlatform(i: AppInfo) {
   applySafe(i.safeArea);
 }
 
+const KEEPALIVE_MS = 15 * 60 * 1000;
+let lastKeepaliveAt = Date.now();
+let keepalivePending = false;
+
+/** 前台节流保活：距上次保活 ≥ 15 分钟且用户已登录、在线、不在「更多」页（遵守 ui-P7）时静默续期一次。 */
+function maybeKeepalive() {
+  if (keepalivePending || document.visibilityState === 'hidden') return;
+  if (Date.now() - lastKeepaliveAt < KEEPALIVE_MS) return;
+  if (nav.value.tab === 'more') return;
+  const st = state.peek();
+  if (!st.account || st.demo || !st.network.online) return;
+  if (st.login.step !== 'idle' || st.vpnLogin.step !== 'idle') return;
+  lastKeepaliveAt = Date.now();
+  keepalivePending = true;
+  void ctx.app.auth.check().catch(() => {}).finally(() => { keepalivePending = false; });
+}
+
 /** 宿主事件 → UI 行为。返回键顺序：浮层 → 子页出栈 → 回课表 → 交还原生（退到后台）。 */
 function onHostEvent(host: HostBridge, e: HostEvent, tick: () => void) {
   switch (e.type) {
@@ -42,7 +59,7 @@ function onHostEvent(host: HostBridge, e: HostEvent, tick: () => void) {
     case 'deepLink': openDeepLink(e.url); break;
     case 'command': void runCommand(e.name); break;
     case 'colorScheme': systemScheme.value = e.value; break;
-    case 'resume': tick(); void refreshInfo(host); break;
+    case 'resume': tick(); void refreshInfo(host); maybeKeepalive(); break;
     default: break;
   }
 }
@@ -113,6 +130,8 @@ async function boot() {
   startTheme();
   startKeys(i.platform === 'macos' || i.platform === 'ios' || (i.platform === 'web-dev' && /Mac/.test(navigator.platform)));
   host.on(e => onHostEvent(host, e, tick));
+  document.addEventListener('visibilitychange', maybeKeepalive);
+  setInterval(maybeKeepalive, KEEPALIVE_MS);
   addEventListener('resize', () => { viewport.value = { w: innerWidth, h: innerHeight }; });
   viewport.value = { w: innerWidth, h: innerHeight };
 
