@@ -1,7 +1,8 @@
 // 导航状态（signals）+ 深链 + 切换耗时打点。
 import { batch, signal } from '@preact/signals';
 import { navMode } from './context.ts';
-import { initialNav, isChild, navBack, navReduce, parseDeepLink, toHash, type DeepLink, type NavAction, type Route, type TabId } from './router.ts';
+import { initialNav, navBack, navReduce, parseDeepLink, toHash, type DeepLink, type NavAction, type Route, type TabId } from './router.ts';
+import { isDynamicChild, isOptionalDockTab } from './dockPrefs.ts';
 
 export const nav = signal(initialNav());
 /** 页面意图：深链里 tab 之后的部分（如 schedule/week/5），由对应页面消费后清空。 */
@@ -20,15 +21,21 @@ export function dispatch(a: NavAction) {
   nav.value = next;
 }
 export function goTab(tab: TabId) {
-  if (!isChild(tab) || navMode.value !== 'tabs') { dispatch({ type: 'tab', tab }); return; }
+  if (!isDynamicChild(tab) || navMode.value !== 'tabs') { dispatch({ type: 'tab', tab }); return; }
   const st = nav.value.stacks.more;
   batch(() => { if (st.length > 1 || (st.length && st[0]!.name !== tab)) dispatch({ type: 'root', tab: 'more' }); push({ name: tab }, 'more'); });
 }
-/** 底栏与侧栏互换时（旋转、展开折叠屏），考试 / 学业跟着换到对应的位置。 */
+/** 底栏与侧栏互换，或用户在自定义底栏增删模块时，把受影响的页面平滑归位到根 tab 或「更多」子栈。 */
 export function rehome() {
   const { tab, stacks } = nav.value, top = stacks.more[0]?.name;
-  if (navMode.value === 'tabs') { if (isChild(tab)) goTab(tab); }
-  else if (isChild(top)) batch(() => { dispatch({ type: 'root', tab: 'more' }); if (tab === 'more') dispatch({ type: 'tab', tab: top }); });
+  if (navMode.value === 'tabs') {
+    if (isDynamicChild(tab)) goTab(tab);
+    else if (isOptionalDockTab(top) && !isDynamicChild(top)) {
+      batch(() => { dispatch({ type: 'root', tab: 'more' }); if (tab === 'more') dispatch({ type: 'tab', tab: top }); });
+    }
+  } else if (isOptionalDockTab(top)) {
+    batch(() => { dispatch({ type: 'root', tab: 'more' }); if (tab === 'more') dispatch({ type: 'tab', tab: top }); });
+  }
 }
 export const push = (route: Route, tab?: TabId) => dispatch(tab ? { type: 'push', route, tab } : { type: 'push', route });
 /** 用户主动返回（返回按钮、系统返回键）才播出栈动画；切账号、深链等清栈直接换页。由 Shell 的 TabView 读取后清掉。 */
@@ -45,7 +52,7 @@ export function back(): boolean {
 export function openDeepLink(url: string): boolean {
   const d = parseDeepLink(url);
   if (!d) return false;
-  if (d.tab === 'more' && isChild(d.path[0])) { d.tab = d.path[0]; d.path.shift(); }
+  if (d.tab === 'more' && isOptionalDockTab(d.path[0])) { d.tab = d.path[0]; d.path.shift(); }
   goTab(d.tab);
   if (d.path.length) intent.value = d;
   return true;

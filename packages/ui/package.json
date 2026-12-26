@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "build:real": "node scripts/build.mjs --core=real",
     "dev": "node scripts/dev.mjs",
+    "demo:android": "node scripts/demo-android.mjs",
     "test": "node scripts/test.mjs",
     "test:unit": "node scripts/test.mjs unit",
     "test:e2e": "node scripts/test.mjs e2e",

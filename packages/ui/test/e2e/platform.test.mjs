@@ -86,15 +86,22 @@ test('没有系统菜单时：手机上的菜单也贴着按钮展开、不出�
   }
 });
 
-test('Android：悬浮毛玻璃胶囊底栏 + 独立搜索圆钮 + Apple 分组列表右箭头；点击连接胶囊可一键重登与切网', async () => {
+test('Android：居中液态玻璃底栏（无右下角误触圆钮）+ 顶部玻璃搜索钮 + 滚动渐透页头 + 连接胶囊', async () => {
   const { page, ctx, diag } = await open(browser, srv.url, { platform: 'android', motion: true }, VIEW.pixel);
   const bar = await page.locator('.tabbar').boundingBox(), { width, height } = VIEW.pixel.viewport;
-  assert.ok(bar.x > 0 && bar.width < width && bar.y + bar.height < height, '悬浮胶囊底栏不贴死边缘：' + JSON.stringify(bar));
-  assert.equal(await page.locator('.ask-btn').isVisible(), true, '独立圆形搜索按钮可见');
-  await page.locator('.ask-btn').tap();
+  assert.ok(bar.x > 0 && bar.width < width && bar.y + bar.height < height, '悬浮液态玻璃胶囊底栏不贴死边缘：' + JSON.stringify(bar));
+  assert.equal(await page.locator('.dock .ask-btn').count(), 0, '右下角不再放易误触搜索圆钮');
+  assert.equal(await page.locator('.tabbar .tab-lens').count(), 1, '液态玻璃水滴指示器就绪');
+  // 顶部右侧玻璃搜索钮可见且可打开搜索
+  const searchBtn = page.locator('.page.schedule .hdr-search-btn');
+  assert.equal(await searchBtn.isVisible(), true, '顶部搜索按钮可见');
+  await searchBtn.tap();
   await page.locator('.ask-input').waitFor();
   await page.getByRole('button', { name: '关闭搜索' }).tap();
   await page.locator('.ask-input').waitFor({ state: 'detached' });
+  // 滚动课表时顶部「第几周」栏平滑渐透（--scroll-p 从 0 渐增）
+  await page.evaluate(() => { document.querySelector('.tabview[data-tab="schedule"] .stack-page').scrollTop = 64; });
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.page.schedule .nav-bar')).getPropertyValue('--scroll-p')) > 0.8);
   // 顶栏连接状态胶囊一键弹出连接与登录抽屉
   await page.locator('.page.schedule .conn-pill').tap();
   await page.locator('.conn-sheet').waitFor();
@@ -107,6 +114,37 @@ test('Android：悬浮毛玻璃胶囊底栏 + 独立搜索圆钮 + Apple 分组�
   assert.equal(await page.locator('.page.more .row-chev').first().isVisible(), true, 'Apple 风格设置列表保留右箭头');
   await page.locator('.account-card .account-row').tap();
   assert.equal(await page.locator('.account-page').getByRole('button', { name: /重新登录/ }).count(), 1, '账号页直接提供常驻重新登录入口');
+  await clean(diag, ctx);
+});
+
+test('Android：首次进入自定义底部导航引导 + 全选 7 项紧凑同屏显示 + 在「更多」中替换常用按钮', async () => {
+  const { page, ctx, diag } = await open(browser, srv.url, { platform: 'android', extra: 'onboarding=1' }, VIEW.pixel);
+  await page.locator('.dock-cust').waitFor();
+  assert.equal(await page.locator('.dock-preview-pill').isVisible(), true, '首次引导内嵌实时液态玻璃预览');
+  // 一键全选 7 项并保存
+  await page.getByRole('button', { name: /全部 7 项/ }).tap();
+  await page.getByRole('button', { name: '完成并进入' }).tap();
+  await page.locator('.dock-cust').waitFor({ state: 'detached' });
+  assert.deepEqual(await page.locator('.tabbar .tab-label').allInnerTexts(), ['课表', '成绩', '考试', '学业', '教室', '通知', '更多']);
+  assert.equal(await page.locator('.tabbar').getAttribute('data-dense'), 'compact', '6–7 项自动切紧凑模式');
+  // 切到「更多」确认已无冗余快捷磁贴，并能打开「自定义底部导航」替换为「考试学业」预设
+  await page.locator('.tab', { hasText: '更多' }).tap();
+  await page.locator('.page.more').waitFor();
+  assert.equal(await page.locator('.more-tiles').count(), 0, '全部在底栏时更多页不重复展示磁贴');
+  await page.getByRole('button', { name: /自定义底部导航/ }).tap();
+  await page.locator('.dock-cust').waitFor();
+  await page.getByRole('button', { name: '考试学业' }).tap();
+  await page.getByRole('button', { name: '保存底栏布局' }).tap();
+  await page.locator('.dock-cust').waitFor({ state: 'detached' });
+  assert.deepEqual(await page.locator('.tabbar .tab-label').allInnerTexts(), ['课表', '成绩', '考试', '学业', '更多']);
+  // 未选中的教室与通知自动出现在「更多」磁贴中
+  assert.deepEqual(await page.locator('.more-tile strong').allInnerTexts().then(a => a.map(s => s.replace(/\d+$/, '').trim())), ['教室', '通知']);
+  // 刷新后不再重复弹出首次引导，且自定义布局保留
+  await page.reload();
+  await page.waitForSelector('html[data-ready]');
+  await page.waitForTimeout(450);
+  assert.equal(await page.locator('.dock-cust').count(), 0, '完成后刷新不重复弹出首次引导');
+  assert.deepEqual(await page.locator('.tabbar .tab-label').allInnerTexts(), ['课表', '成绩', '考试', '学业', '更多']);
   await clean(diag, ctx);
 });
 

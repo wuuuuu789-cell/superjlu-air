@@ -9,7 +9,8 @@ import { gesture as G, layout } from '../tokens.ts';
 import { scheme } from './theme.ts';
 import { SHORTCUT_ORDER, openAsk, runCommand } from './keys.ts';
 import { lastSuccess, type OkMemo } from './syncResult.ts';
-import { isChild, lookupRoute, type Route, type TabId } from './router.ts';
+import { lookupRoute, type Route, type TabId } from './router.ts';
+import { dockTabs, isOptionalDockTab } from './dockPrefs.ts';
 import { hm } from './time.ts';
 import { Sidebar, TabBar, OverlayHost, ToastHost, Banner, IconButton, Spinner, Skeleton, ErrorBoundary, openMenu, openSheet, type NavItem } from '../components/index.ts';
 
@@ -39,7 +40,7 @@ function ChildPage({ active, route }: PageProps) {
   if (err) throw err;
   return mod ? <mod.default tab={id} active={active} /> : <div class="page" aria-busy="true"><div class="nav-bar"><Skeleton w={96} h={24} /></div><Skeleton h={120} r={24} /></div>;
 }
-const subPage = (mod: PageModule, id: TabId, name: string) => lookupRoute(mod.routes, name) ?? (id === 'more' && isChild(name) ? ChildPage : undefined);
+const subPage = (mod: PageModule, id: TabId, name: string) => lookupRoute(mod.routes, name) ?? (id === 'more' && isOptionalDockTab(name) ? ChildPage : undefined);
 
 function TabView({ id, active, stack }: { id: TabId; active: boolean; stack: Route[] }) {
   const [mod, setMod] = useState<PageModule | null>(() => { const m = loadTab(id); return m instanceof Promise ? null : m; });
@@ -52,6 +53,21 @@ function TabView({ id, active, stack }: { id: TabId; active: boolean; stack: Rou
   const shown = known && mod ? stack : [];
   const els = useRef<(HTMLDivElement | null)[]>([]);
   const prev = useRef(shown);
+  const wasActive = useRef(active);
+  const mounted = useRef(false);
+  // 切换主 tab 时给顶层页面一记轻盈柔和的入场微移（首帧挂载跳过，减少动态效果时跳过）
+  useLayoutEffect(() => {
+    if (!mounted.current) { mounted.current = true; wasActive.current = active; return; }
+    const entering = active && !wasActive.current;
+    wasActive.current = active;
+    if (!entering || reduced()) return;
+    const target = els.current[shown.length];
+    if (!target || typeof target.animate !== 'function') return;
+    target.animate(
+      [{ opacity: 0.72, transform: 'translate3d(0, 7px, 0) scale(0.994)' }, { opacity: 1, transform: 'none' }],
+      { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+  }, [active]);
   // 转场期间下层页保持可见（reveal）；出栈的页在动画播完前继续渲染（exiting）
   const [exiting, setExiting] = useState<{ r: Route; i: number } | null>(null);
   const [reveal, setReveal] = useState(false);
@@ -210,8 +226,8 @@ export function Shell() {
     const i = SHORTCUT_ORDER.indexOf(id);
     return { id, label: t.label, icon: t.icon, ...(i >= 0 ? { shortcut: mod + (i + 1) } : {}), ...(id === 'notices' ? { badge: st.notices.some(x => !x.read && x.matched.length > 0), badgeLabel: '有新通知' } : {}) };
   };
-  const mobileTabs = TABS.filter(t => t.mobile === 'tab').map(t => toItem(t.id));
-  // 移动端"考试/学业"挂在"更多"下：当前 tab 不在底栏时高亮"更多"
+  const mobileTabs = dockTabs.value.map(toItem);
+  // 移动端未固定到底栏的模块挂在「更多」下：当前 tab 不在底栏时高亮「更多」
   const activeMobile = mobileTabs.some(t => t.id === n.tab) ? n.tab : 'more';
   return (
     <>
@@ -232,7 +248,7 @@ export function Shell() {
           {st.demo && <div class={'demo-pill t-caption' + pillRow((st.network.online ? 0 : 1) + (st.persistence?.state === 'error' ? 1 : 0))} role="status">演示数据</div>}
           {n.visited.map(id => <TabView key={id} id={id} active={id === n.tab} stack={n.stacks[id]} />)}
         </main>
-        {hasCap('native-tabbar') ? <NativeTabs items={mobileTabs} active={activeMobile} off={mode !== 'tabs'} /> : mode === 'tabs' && <TabBar items={mobileTabs} active={activeMobile} onSelect={id => goTab(id as TabId)} onAsk={openAsk} />}
+        {hasCap('native-tabbar') ? <NativeTabs items={mobileTabs} active={activeMobile} off={mode !== 'tabs'} /> : mode === 'tabs' && <TabBar items={mobileTabs} active={activeMobile} onSelect={id => goTab(id as TabId)} />}
       </div>
       <OverlayHost />
       <ToastHost />

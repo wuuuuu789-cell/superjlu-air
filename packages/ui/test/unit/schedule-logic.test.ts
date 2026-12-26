@@ -8,38 +8,38 @@ import { rng } from './prng.ts';
 const PERIODS: Period[] = [['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'], ['13:30', '14:15'], ['14:25', '15:10'], ['15:30', '16:15'], ['16:25', '17:10'], ['18:30', '19:15'], ['19:25', '20:10'], ['20:20', '21:05']].map(([start, end], i) => ({ n: i + 1, start: start!, end: end! }));
 const S = (o: Partial<Session> & { date: string; periods: [number, number] }): Session => ({ slotId: 'x', start: '', end: '', week: 8, name: '课', place: '', teacher: '', color: 'c0', ...o });
 
-// 2026-12 重设计：跟手分页。拖过一半就翻（任意速度）；没过一半时沿用 v1 kbSwipe 的快划阈值（≥ 120px 且 ≥ 35% 宽、≥ 0.3 px/ms）
-test('翻周判定（跟手分页）：过半即翻；快划沿用 v1 阈值；斜划、竖滑、轻扫回弹', () => {
-  assert.equal(pageDecision(-200, 10, -300, 400), 1); // 过半
-  assert.equal(pageDecision(200, -10, 0, 400), -1); // 过半后停住再松手也翻
-  assert.equal(pageDecision(-150, 0, -800, 400), 1); // 没过半，但够远够快
-  assert.equal(pageDecision(-150, 0, -200, 400), 0); // 没过半且慢
-  assert.equal(pageDecision(-150, 0, 800, 400), 0); // 甩回去了
-  assert.equal(pageDecision(-90, 0, -3000, 400), 0); // 轻扫：再快也不够远
-  assert.equal(pageDecision(-130, 0, -900, 400), 0); // < 35% × 400
-  assert.equal(pageDecision(-200, 100, -900, 400), 0); // 斜划
+// 轻快跟手分页：拖过 25% 屏宽即翻（任意速度）；没过 25% 时快划 ≥ 48px 且 ≥ 14% 宽、速度 ≥ 180 px/s 即翻；斜向（横/纵 ≤ 1.35）、竖滑、微碰回弹。
+test('翻周判定（轻快跟手分页）：拖过 25% 即翻；短快划即翻；斜划、竖滑、微碰回弹', () => {
+  assert.equal(pageDecision(-105, 10, -100, 400), 1); // 拖过 25%（100px），慢拖也翻
+  assert.equal(pageDecision(105, -10, 0, 400), -1); // 拖过 25% 后停住再松手也翻
+  assert.equal(pageDecision(-70, 0, -400, 400), 1); // 没过 25%，但 ≥ 14%（56px）且够快
+  assert.equal(pageDecision(-70, 0, -120, 400), 0); // 没过 25% 且太慢（< 180 px/s）
+  assert.equal(pageDecision(-70, 0, 500, 400), 0); // 甩回去了
+  assert.equal(pageDecision(-36, 0, -3000, 400), 0); // 微碰（< 48px）：再快也不误翻
+  assert.equal(pageDecision(-50, 0, -900, 400), 0); // < 14% × 400（56px）
+  assert.equal(pageDecision(-120, 100, -900, 400), 0); // 斜划（120 <= 1.35 × 100）
   assert.equal(pageDecision(-10, -300, 0, 400), 0); // 竖滑
   assert.equal(pageDecision(0, 0, 0, 400), 0);
-  assert.equal(pageDecision(-125, 0, -900, 0), 0);
-  assert.equal(pageDecision(-130, 0, -900, 0), 1);
+  assert.equal(pageDecision(-48, 0, -500, 0), 0); // width<=0 按 360 算：14% = 50.4
+  assert.equal(pageDecision(-56, 0, -500, 0), 1);
 });
 
-test('翻周判定性质：竖向为主、短距离永不翻周；没过半的慢拖不翻；翻周方向与 dx 相反', () => {
+test('翻周判定性质：竖向为主、极短距离永不翻周；没过 25% 的慢拖不翻；翻周方向与 dx 相反', () => {
   const r = rng(7);
   for (let i = 0; i < 20000; i++) {
     const w = 200 + r() * 1200, dx = (r() - 0.5) * 2 * w, dy = (r() - 0.5) * 2 * w, v = (r() - 0.5) * 4000;
     const d = pageDecision(dx, dy, v, w), ax = Math.abs(dx);
-    if (Math.abs(dy) * 2.5 >= ax || ax < Math.min(w / 2, Math.max(120, 0.35 * w))) assert.equal(d, 0, JSON.stringify({ dx, dy, v, w }));
-    if (ax < w / 2 && Math.abs(v) < 300) assert.equal(d, 0, JSON.stringify({ dx, dy, v, w }));
-    if (ax >= w / 2 && Math.abs(dy) * 2.5 < ax) assert.notEqual(d, 0);
+    if (Math.abs(dy) * 1.35 >= ax || ax < Math.min(w * 0.25, Math.max(48, 0.14 * w))) assert.equal(d, 0, JSON.stringify({ dx, dy, v, w }));
+    if (ax < w * 0.25 && Math.abs(v) < 180) assert.equal(d, 0, JSON.stringify({ dx, dy, v, w }));
+    if (ax >= w * 0.25 && Math.abs(dy) * 1.35 < ax) assert.notEqual(d, 0);
     if (d !== 0) assert.equal(d, dx < 0 ? 1 : -1);
   }
 });
 
-test('拖动轴判定：10px 内不判定，水平需明显占优', () => {
+test('拖动轴判定：8px 内不判定，水平略占优即可进入横滑', () => {
   assert.equal(dragAxis(5, 5), null);
   assert.equal(dragAxis(30, 10), 'x');
-  assert.equal(dragAxis(12, 10), 'y');
+  assert.equal(dragAxis(12, 12), 'y');
   assert.equal(dragAxis(0, 40), 'y');
 });
 

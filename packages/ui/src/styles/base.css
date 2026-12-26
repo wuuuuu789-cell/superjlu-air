@@ -7,8 +7,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;font-size:calc(var(--te
   --safe-bottom:max(env(safe-area-inset-bottom,0px),var(--host-safe-bottom,0px));
   --safe-left:max(env(safe-area-inset-left,0px),var(--host-safe-left,0px));
   --safe-right:max(env(safe-area-inset-right,0px),var(--host-safe-right,0px));
-  --hit:var(--l-hit-target);--pad:var(--sp-5);--nav-h:var(--l-nav-bar-ios);--top-inset:0px;--ps:.97;
-  --tabbar-h:max(var(--l-tab-bar-ios),calc(var(--icon) + .75rem + 20px));
+  --hit:var(--l-hit-target);--pad:var(--sp-5);--nav-h:var(--l-nav-bar-ios);--top-inset:0px;--ps:.965;
+  --ease-fluid:cubic-bezier(.22,1.24,.36,1);--ease-silk:cubic-bezier(.22,1,.36,1);
+  --tabbar-h:max(var(--l-tab-bar-ios),calc(var(--icon) + .75rem + 22px));
   --thumb:var(--surface-raised);--side-bg:var(--surface);--hl:1px}
 /* 分隔线：高分屏上是一个物理像素 */
 @media (min-resolution:1.5dppx){html{--hl:.5px}}
@@ -63,7 +64,9 @@ html[data-form=desktop] ::-webkit-scrollbar-track{background:transparent}
 #app:empty{min-height:100vh;background:var(--bg)}
 
 @keyframes sj-fade-in{from{opacity:0}to{opacity:1}}
-@keyframes sj-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes sj-rise{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes sj-tab-pop{0%{transform:scale(1)}34%{transform:translateY(-2.5px) scale(1.13)}68%{transform:translateY(.5px) scale(.97)}100%{transform:none}}
+@keyframes sj-sheen-bloom{0%{opacity:0;transform:scale(.75)}45%{opacity:.85}100%{opacity:0;transform:scale(1.18)}}
 @keyframes sj-spin{to{transform:rotate(360deg)}}
 @keyframes sj-shimmer{from{background-position:150% 0}to{background-position:-50% 0}}
 @keyframes sj-indeterminate{from{transform:translateX(-100%)}to{transform:translateX(250%)}}

@@ -5,7 +5,7 @@ import { state, ctx, clock, today, haptic, hasCap, navMode } from '../../app/con
 import { intent } from '../../app/nav.ts';
 import { registerKeys, runCommand } from '../../app/keys.ts';
 import { toast, errorText } from '../../app/toast.ts';
-import { shIso, monthDay, addDays, weekdayLabel, weekdayOf, hm } from '../../app/time.ts';
+import { shIso, monthDay, shortDate, addDays, weekdayLabel, weekdayOf, hm } from '../../app/time.ts';
 import type { PageProps } from '../../app/tabs.tsx';
 import type { HostBridge, Session } from '../../types.ts';
 import { PageHeader, IconButton, Button, EmptyState, Skeleton, Banner, Progress, Icon, Segmented, openMenu, openSheet, TextField } from '../../components/index.ts';
@@ -185,7 +185,7 @@ export default function SchedulePage({ active }: PageProps) {
   const dayN = (week - 1) * 7 + dow, day = dates?.[dow - 1] ?? '';
   const goDay = (n: number) => { const w = Math.ceil(n / 7), d = n - (w - 1) * 7; setWeek(w); setDow(d); setFollow(w === curWeek && d === todayDow); };
   const pickView = (v: 'week' | 'day') => { if (v === 'week' && week === curWeek) setFollow(true); setView(v); };
-  const range = dates ? `${monthDay(dates[0]!)} – ${monthDay(dates[6]!)}` : '', cur = Day ? day === today.value : week === curWeek;
+  const range = dates ? (desk ? `${monthDay(dates[0]!)} – ${monthDay(dates[6]!)}` : `${shortDate(dates[0]!)}–${shortDate(dates[6]!)}`) : '', cur = Day ? day === today.value : week === curWeek;
   const rel = !inTerm ? (curWeek !== null && curWeek > total ? '学期已结束' : curWeek !== null && curWeek < 1 ? '尚未开学' : '') : week === curWeek ? '本周' : week === curWeek! + 1 ? '下周' : week === curWeek! - 1 ? '上周' : '';
 
   const away = inTerm && (Day ? day !== today.value : week !== curWeek), backText = Day ? '回到今天' : '回到本周';

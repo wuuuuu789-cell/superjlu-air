@@ -1,34 +1,65 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { hasCap, navMode } from '../app/context.ts';
+import { openAsk } from '../app/keys.ts';
 import { ConnectionPill } from './ConnectionPill.tsx';
+import { Icon } from './Icon.tsx';
 
 /**
- * 页头：标题就在吸顶导航栏里（左对齐），右侧是本页操作；副标题一行小字。根页与子页同一结构，子页标题小一档（CSS）。
- * 内容滚到栏下面时栏底出现磨砂材质过渡（.scrolled）。children 放在栏下、随内容滚动。
+ * 页头：标题在吸顶导航栏里（左对齐），右侧是连接胶囊、顶部玻璃搜索钮与本页操作。
+ * 随页面滚动连续计算 --scroll-p（0 → 1），顶部栏平滑渐变成轻盈微透的液态磨砂玻璃，避免生硬贴死。
  */
-export function PageHeader({ title, subtitle, actions, children, id, showConnection = false }: {
-  title: ComponentChildren; subtitle?: ComponentChildren; actions?: ComponentChildren; children?: ComponentChildren; id?: string; showConnection?: boolean;
+export function PageHeader({ title, subtitle, actions, children, id, showConnection = false, showSearch }: {
+  title: ComponentChildren; subtitle?: ComponentChildren; actions?: ComponentChildren; children?: ComponentChildren; id?: string; showConnection?: boolean; showSearch?: boolean;
 }) {
-  const mark = useRef<HTMLSpanElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const m = mark.current;
-    if (!m || typeof IntersectionObserver !== 'function') return;
-    // 一次回调可能带着同一目标的多条记录，只有最后一条是当前状态
-    const io = new IntersectionObserver(es => { const e = es[es.length - 1]; if (e) setScrolled(!e.isIntersecting); }, { root: m.closest('.stack-page') });
-    io.observe(m);
-    return () => io.disconnect();
+  const [isPushed, setIsPushed] = useState(false);
+
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (bar) setIsPushed(!!bar.closest('.pushed'));
   }, []);
+
+  useEffect(() => {
+    const bar = barRef.current;
+    const scroller = bar?.closest('.stack-page') as HTMLElement | null;
+    if (!bar || !scroller) return;
+    let raf = 0;
+    let lastScrolled = false;
+    const sync = () => {
+      raf = 0;
+      const y = scroller.scrollTop;
+      const p = Math.min(1, Math.max(0, y / 48));
+      bar.style.setProperty('--scroll-p', p.toFixed(3));
+      const next = y > 4;
+      if (next !== lastScrolled) { lastScrolled = next; setScrolled(next); }
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(sync); };
+    sync();
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => { scroller.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+
   const conn = <ConnectionPill always={showConnection} />;
+  const wantSearch = showSearch ?? (navMode.value === 'tabs' && !isPushed && !hasCap('native-tabbar'));
+
   return (
     <>
-      <span ref={mark} class="nav-mark" aria-hidden="true" />
-      <div class={'nav-bar' + (scrolled ? ' scrolled' : '')}>
+      <div ref={barRef} class={'nav-bar' + (scrolled ? ' scrolled' : '')}>
         <header class="page-head">
           <h1 class="page-title" id={id}>{title}</h1>
           {subtitle && <p class="page-sub t-footnote">{subtitle}</p>}
         </header>
-        <div class="page-actions">{conn}{actions}</div>
+        <div class="page-actions">
+          {conn}
+          {wantSearch && (
+            <button type="button" class="ibtn hdr-search-btn" aria-label="搜索" aria-haspopup="dialog" onClick={openAsk}>
+              <Icon name="search" size="sm" />
+            </button>
+          )}
+          {actions}
+        </div>
       </div>
       {children}
     </>

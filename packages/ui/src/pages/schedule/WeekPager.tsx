@@ -6,7 +6,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { animate, clear, read, set, tracker, rubber, reduced } from '../../app/motion.ts';
-import { haptic } from '../../app/context.ts';
+import { haptic, isMobile } from '../../app/context.ts';
 import { dragAxis, pageDecision } from './logic.ts';
 
 export interface PagerCtl { flip(d: -1 | 1): void }
@@ -67,10 +67,10 @@ export function WeekPager({ week, total, ctl, onCommit, render }: { week: number
     },
   };
 
-  // 触摸拖动
+  // 触摸拖动（移动平台预览态下同样允许鼠标拖动，方便 Mac 演示台直接手感测试；桌面端保持鼠标不翻周）
   const g = useRef<{ x: number; y: number; lx: number; ly: number; from: number; axis: 'x' | 'y' | null; vt: ReturnType<typeof tracker>; id: number } | null>(null);
   const down = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse' || !e.isPrimary || !strip.current) return;
+    if ((e.pointerType === 'mouse' && (!isMobile.value || e.button !== 0)) || !e.isPrimary || !strip.current) return;
     g.current = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, from: read(strip.current).v.x, axis: null, vt: tracker(), id: e.pointerId };
     busy.current = null;
   };

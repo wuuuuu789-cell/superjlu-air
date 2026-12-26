@@ -49,14 +49,14 @@
     <item name="sj_spring_ios_snap_stiffness" format="float" type="dimen">305</item>
     <item name="sj_spring_ios_fade_damping" format="float" type="dimen">1</item>
     <item name="sj_spring_ios_fade_stiffness" format="float" type="dimen">439</item>
-    <item name="sj_spring_android_nav_damping" format="float" type="dimen">0.9</item>
-    <item name="sj_spring_android_nav_stiffness" format="float" type="dimen">439</item>
-    <item name="sj_spring_android_sheet_damping" format="float" type="dimen">0.9</item>
-    <item name="sj_spring_android_sheet_stiffness" format="float" type="dimen">305</item>
-    <item name="sj_spring_android_snap_damping" format="float" type="dimen">0.9</item>
-    <item name="sj_spring_android_snap_stiffness" format="float" type="dimen">685</item>
-    <item name="sj_spring_android_fade_damping" format="float" type="dimen">1</item>
-    <item name="sj_spring_android_fade_stiffness" format="float" type="dimen">1542</item>
+    <item name="sj_spring_android_nav_damping" format="float" type="dimen">0.86</item>
+    <item name="sj_spring_android_nav_stiffness" format="float" type="dimen">342</item>
+    <item name="sj_spring_android_sheet_damping" format="float" type="dimen">0.82</item>
+    <item name="sj_spring_android_sheet_stiffness" format="float" type="dimen">273</item>
+    <item name="sj_spring_android_snap_damping" format="float" type="dimen">0.78</item>
+    <item name="sj_spring_android_snap_stiffness" format="float" type="dimen">439</item>
+    <item name="sj_spring_android_fade_damping" format="float" type="dimen">0.92</item>
+    <item name="sj_spring_android_fade_stiffness" format="float" type="dimen">816</item>
     <item name="sj_spring_desktop_nav_damping" format="float" type="dimen">1</item>
     <item name="sj_spring_desktop_nav_stiffness" format="float" type="dimen">504</item>
     <item name="sj_spring_desktop_sheet_damping" format="float" type="dimen">1</item>

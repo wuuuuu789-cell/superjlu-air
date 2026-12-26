@@ -38,8 +38,8 @@ export function Layer({ o, top }: { o: OverlayItem; top: boolean }) {
       void animate(el, { y: stops.current.medium }, { spring: 'sheet' });
     } else if (o.kind === 'menu') {
       if (o.anchor) placeMenu(el, o.anchor);
-      set(el, { s: isMobile.value ? 0.8 : 0.96, o: 0 });
-      void animate(el, { s: 1, o: 1 }, { spring: 'fade' });
+      set(el, { s: isMobile.value ? 0.86 : 0.96, o: 0 });
+      void animate(el, { s: 1, o: 1 }, { spring: isMobile.value ? 'snap' : 'fade' });
     } else {
       set(el, { s: 0.94, o: 0 });
       void animate(el, { s: 1, o: 1 }, { spring: 'sheet' });
@@ -99,7 +99,12 @@ export function Layer({ o, top }: { o: OverlayItem; top: boolean }) {
     void animate(el, { y: to }, { spring: 'sheet', velocity: { y: vy } });
     if (scrim.current) void animate(scrim.current, { o: 1 }, { spring: 'fade' });
   };
-  const onDown = (e: PointerEvent) => { if (!sheet || e.pointerType === 'mouse') return; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); begin(e.clientY); };
+  const onDown = (e: PointerEvent) => {
+    if (!sheet || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if ((e.target as Element | null)?.closest?.('button,a,input,select,textarea')) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    begin(e.clientY);
+  };
   const onMove = (e: PointerEvent) => follow(e.clientY, e.timeStamp);
   // 内容区：停在中档时上下拖都是拖 sheet（向上拉开到全高，像系统 sheet）；全高时已滚到顶且向下拖才接管（touch 事件才能逐次决定是否阻止滚动）
   const body = useRef<HTMLDivElement>(null);

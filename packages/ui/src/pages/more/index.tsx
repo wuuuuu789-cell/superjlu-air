@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CampusLink, Prefs } from '../../types.ts';
 import { state, ctx, navMode, info, hasCap, today, clock, scopeOf } from '../../app/context.ts';
 import { goTab, push, pop, intent } from '../../app/nav.ts';
+import { dockMiddle, dockTabs, unpinnedDockTabs } from '../../app/dockPrefs.ts';
 import { lookupRoute } from '../../app/router.ts';
 import { textSize, setTextSize } from '../../app/fontScale.ts';
 import { TEXT_SIZES } from '../../app/textScale.ts';
@@ -329,21 +330,58 @@ function UpdateGroup() {
   );
 }
 
-/** 手机上考试、学业的入口：两块磁贴，直接说出下一场是什么、还差多少学分。待考数随分钟时钟重算（UI8-6，与考试页同口径）；只有这里订阅时钟。 */
-function StudyTiles() {
-  const st = state.value, now = clock.value, n = pendingExams(st.exams, now).length;
-  const next = n ? sortExams(pendingExams(st.exams, now).map(e => examView(e, now)))[0]! : null, c = st.completion;
+/** 手机上未固定到底栏的功能入口：动态渲染磁贴并展示实时摘要；全部加入底栏时自动隐藏避免重复。 */
+function MoreTiles() {
+  const st = state.value, now = clock.value;
+  const unpinned = unpinnedDockTabs(dockMiddle.value);
+  if (!unpinned.length) return null;
+  const pending = pendingExams(st.exams, now);
+  const nextExam = pending.length ? sortExams(pending.map(e => examView(e, now)))[0]! : null;
+  const c = st.completion;
   const left = c ? Math.max(0, Math.round((c.totalRequired - c.totalEarned) * 10) / 10) : 0;
+  const unread = st.notices.filter(x => !x.read).length;
   return (
     <div class="more-tiles">
-      <button type="button" class="more-tile" onClick={() => goTab('exams')}>
-        <Icon name="exams" /><strong>考试{n > 0 && <span class="row-value num">{n}</span>}</strong>
-        <span class="t-footnote">{next ? next.exam.name + ' · ' + (next.phase === 'unscheduled' ? '时间待定' : next.big + ' ' + next.unit) : '没有待考的考试'}</span>
-      </button>
-      <button type="button" class="more-tile" onClick={() => goTab('academic')}>
-        <Icon name="academic" /><strong>学业</strong>
-        <span class="t-footnote">{c ? (left ? '还差 ' + left + ' 学分' : '学分已修满') : '培养方案与学分'}</span>
-      </button>
+      {unpinned.map(id => {
+        if (id === 'exams') {
+          return (
+            <button type="button" key={id} class="more-tile" onClick={() => goTab('exams')}>
+              <Icon name="exams" /><strong>考试{pending.length > 0 && <span class="row-value num">{pending.length}</span>}</strong>
+              <span class="t-footnote">{nextExam ? nextExam.exam.name + ' · ' + (nextExam.phase === 'unscheduled' ? '时间待定' : nextExam.big + ' ' + nextExam.unit) : '没有待考的考试'}</span>
+            </button>
+          );
+        }
+        if (id === 'academic') {
+          return (
+            <button type="button" key={id} class="more-tile" onClick={() => goTab('academic')}>
+              <Icon name="academic" /><strong>学业</strong>
+              <span class="t-footnote">{c ? (left ? '还差 ' + left + ' 学分' : '学分已修满') : '培养方案与学分'}</span>
+            </button>
+          );
+        }
+        if (id === 'grades') {
+          return (
+            <button type="button" key={id} class="more-tile" onClick={() => goTab('grades')}>
+              <Icon name="grades" /><strong>成绩{st.grades.length > 0 && <span class="row-value num">{st.grades.length}</span>}</strong>
+              <span class="t-footnote">{st.grades.length ? `已收录 ${st.grades.length} 门课程成绩` : '绩点统计与单科走势'}</span>
+            </button>
+          );
+        }
+        if (id === 'rooms') {
+          return (
+            <button type="button" key={id} class="more-tile" onClick={() => goTab('rooms')}>
+              <Icon name="rooms" /><strong>教室</strong>
+              <span class="t-footnote">按教学楼查当前空教室</span>
+            </button>
+          );
+        }
+        return (
+          <button type="button" key={id} class="more-tile" onClick={() => goTab('notices')}>
+            <Icon name="notices" /><strong>通知{unread > 0 && <span class="row-value num">{unread}</span>}</strong>
+            <span class="t-footnote">{unread ? `${unread} 条未读校内通知` : '校内 OA 公告与订阅'}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -371,7 +409,12 @@ function MorePage(_: PageProps) {
       {!expired && vpnExpired && <Banner kind="warn" title="WebVPN 会话已过期" action={{ label: '重连 WebVPN', run: () => void openLogin({ route: 'webvpn', reason: 'expired' }) }}>校外 WebVPN 已断开，重新连接后才能同步和访问校内服务。</Banner>}
       {!st.network.online && <Banner kind="offline" title="当前离线">校园服务、检测连接和检查更新需要联网；其余设置照常可用。</Banner>}
       <AccountCard />
-      {mobile && <StudyTiles />}
+      {mobile && <MoreTiles />}
+      {mobile && (
+        <div class="list more-dock-card">
+          <ListRow icon="sliders" title="自定义底部导航" value={`${dockTabs.value.length} 项`} subtitle="挑选常用入口与排序" chevron onClick={() => void import('../../components/DockCustomize.tsx').then(m => m.openDockCustomize(false)).catch(fail)} />
+        </div>
+      )}
       <CampusGroup />
       <ListGroup header="网络与连接">
         <RouteSeg />

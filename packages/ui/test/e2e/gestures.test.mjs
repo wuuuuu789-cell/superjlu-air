@@ -25,28 +25,31 @@ test('明确的左划快划 → 下一周；右划 → 上一周', async () => {
   await ctx.close();
 });
 
-test('轻扫（距离不够）不翻周', async () => {
+test('微碰（极短距离）不翻周；轻快短划即可翻到下一周', async () => {
   const { page, ctx, cx, y } = await mobile();
-  await touchPath(page, [[cx + 30, y], ...steps(cx + 30, y, cx - 40, y, 4)]);
+  await touchPath(page, [[cx + 16, y], ...steps(cx + 16, y, cx - 16, y, 4)]);
   await page.waitForTimeout(250);
   assert.equal(await weekLabel(page), '第 8 周');
+  // 降低阈值后，约 76px 的轻快短划即可顺滑翻周
+  await touchPath(page, [[cx + 38, y], ...steps(cx + 38, y, cx - 38, y, 4)]);
+  await page.waitForFunction(() => document.querySelector('.wk-title')?.textContent?.includes('第 9 周'));
   await ctx.close();
 });
 
-test('慢慢拖：不到一半松手回弹不翻周；拖过一半松手翻到下一周（跟手分页）', async () => {
+test('慢慢拖：不到 25% 屏宽松手回弹不翻周；拖过 25% 松手翻到下一周（轻快跟手分页）', async () => {
   const { page, ctx, cx, y, w } = await mobile();
-  await touchPath(page, [[cx + 60, y], ...steps(cx + 60, y, cx - 60, y, 8, 140)]);
+  await touchPath(page, [[cx + 32, y], ...steps(cx + 32, y, cx - 32, y, 6, 120)]);
   await page.waitForTimeout(400);
   assert.equal(await weekLabel(page), '第 8 周');
   assert.equal(await page.evaluate(() => document.querySelector('.wk-strip').style.transform || 'none'), 'none', '回弹到原位');
-  await touchPath(page, [[cx + w * 0.3, y], ...steps(cx + w * 0.3, y, cx - w * 0.3, y, 8, 140)]);
+  await touchPath(page, [[cx + w * 0.16, y], ...steps(cx + w * 0.16, y, cx - w * 0.16, y, 6, 120)]);
   await page.waitForFunction(() => document.querySelector('.wk-title')?.textContent?.includes('第 9 周'));
   await ctx.close();
 });
 
 test('斜划（纵向分量大）不翻周', async () => {
   const { page, ctx, cx, y } = await mobile();
-  await touchPath(page, [[cx + 110, y], ...steps(cx + 110, y, cx - 110, y - 140, 6)]);
+  await touchPath(page, [[cx + 70, y], ...steps(cx + 70, y, cx - 70, y - 140, 6)]);
   await page.waitForTimeout(250);
   assert.equal(await weekLabel(page), '第 8 周');
   await ctx.close();
