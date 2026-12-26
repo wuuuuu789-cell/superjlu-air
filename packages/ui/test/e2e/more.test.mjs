@@ -325,6 +325,46 @@ test('Android：「小组件与后台设置」经 open.url(superjlu://android-se
   await clean(lx.diag, lx.ctx);
 });
 
+test('新成绩与关注校内通知提醒开关：需先获得通知权限、刷新后持久化，并与「通知 → 频道与订阅」同步', async () => {
+  const { page, ctx, diag } = await open(browser, srv.url, { platform: 'android' }, VIEW.pixel);
+  await more(page);
+  const gradeSw = page.getByRole('switch', { name: '新成绩公布提醒' });
+  const noticeSw = page.getByRole('switch', { name: '关注校内通知提醒' });
+  assert.equal(await gradeSw.getAttribute('aria-checked'), 'false');
+  assert.equal(await noticeSw.getAttribute('aria-checked'), 'false');
+
+  // 权限被拒绝时拒绝开启并给提示
+  await page.evaluate(() => { window.__mockHost.notify.permission = async () => 'denied'; });
+  await gradeSw.click();
+  await page.locator('.toast', { hasText: '没有通知权限' }).waitFor();
+  assert.equal(await gradeSw.getAttribute('aria-checked'), 'false');
+
+  // 授予权限后正常开启两项提醒并持久化
+  await page.evaluate(() => { window.__mockHost.notify.permission = async () => 'granted'; });
+  await gradeSw.click();
+  await page.waitForFunction(() => document.querySelector('#more-grade-notify')?.getAttribute('aria-checked') === 'true');
+  await noticeSw.click();
+  await page.waitForFunction(() => document.querySelector('#more-notice-notify')?.getAttribute('aria-checked') === 'true');
+
+  // 刷新后仍保持开启
+  await page.reload();
+  await more(page);
+  assert.equal(await page.getByRole('switch', { name: '新成绩公布提醒' }).getAttribute('aria-checked'), 'true');
+  assert.equal(await page.getByRole('switch', { name: '关注校内通知提醒' }).getAttribute('aria-checked'), 'true');
+
+  // 跳到「通知 → 频道与订阅 → 关键词订阅」确认开关状态同步，且在那里关闭也会同步回设置页
+  await page.locator('[data-tab="notices"]').first().click();
+  await page.getByRole('button', { name: '频道与订阅' }).click();
+  await page.getByRole('radio', { name: /关键词订阅/ }).click();
+  const inlineSw = page.getByRole('switch', { name: '命中关键词时推送手机通知' });
+  assert.equal(await inlineSw.getAttribute('aria-checked'), 'true');
+  await inlineSw.click();
+  await page.waitForFunction(() => document.querySelector('#notices-push-switch')?.getAttribute('aria-checked') === 'false');
+  await page.locator('button[data-tab="more"]').first().click();
+  assert.equal(await page.getByRole('switch', { name: '关注校内通知提醒' }).getAttribute('aria-checked'), 'false');
+  await clean(diag, ctx);
+});
+
 test('WebKit：更多页设置与关于', async t => {
   if (!(await canLaunch('webkit'))) { t.skip('webkit 未安装'); return; }
   const wk = await launch('webkit');

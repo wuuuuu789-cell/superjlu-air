@@ -1,7 +1,9 @@
 import { flatMap, fromEntries } from '../compat.ts';
 import type { Grade, ModuleStatus, OfficialGpa } from '../api.ts';
+import type { NotificationSpec } from '../host.ts';
 import type { Persist } from '../internal.ts';
 import { NetworkError, ParseError, SessionExpiredError } from '../internal.ts';
+import { hashText } from '../timetable/index.ts';
 import { isRow, s } from './rows.ts';
 import type { Row } from './rows.ts';
 import type { SavedState } from '../state.ts';
@@ -124,8 +126,21 @@ export function fallbackOfficialGpa(records: Grade[], fetchedAt: string): Offici
   ] };
 }
 
-export function commitGradeSync(record: SavedState, result: Grade[] | OfficialGpa, status: ModuleStatus): ModuleStatus {
+export function commitGradeSync(
+  record: SavedState,
+  result: Grade[] | OfficialGpa,
+  status: ModuleStatus,
+  onAlert?: (alert: Omit<NotificationSpec, 'at'>) => void,
+): ModuleStatus {
   if (Array.isArray(result)) {
+    if (record.prefs.gradeNotify || record.notifiedGradeKeys !== undefined) {
+      const diff = detectNewGrades(record.notifiedGradeKeys, record.schoolGrades, result, record.sync.grades.at !== null);
+      record.notifiedGradeKeys = diff.nextKeys;
+      if (record.prefs.gradeNotify && diff.fresh.length) {
+        const alert = buildGradeNotification(diff.fresh);
+        if (alert) onAlert?.(alert);
+      }
+    }
     record.schoolGrades = result;
     if (record.officialGpa?.source === 'grades_jw_point') {
       record.officialGpa = fallbackOfficialGpa(result, record.officialGpa.fetchedAt);
@@ -136,4 +151,59 @@ export function commitGradeSync(record: SavedState, result: Grade[] | OfficialGp
     if (!record.officialGpa) return { ...status, status: 'error', error: { code: 'parse', message: '未找到可用的官方绩点' } };
   }
   return status;
+}
+
+/**
+ * 识别本次教务同步新公布的考试成绩（避免首次同步历史成绩刷屏，且每门成绩至多提醒一次）。
+ * - 首次同步（无基线且此前从未同步过成绩）：静默建立基线，不触发提醒。
+ * - 后续同步：与已记录基线比对，仅返回新增成绩并更新基线集合。
+ */
+export function detectNewGrades(
+  previousKeys: readonly string[] | undefined,
+  existingGrades: readonly Grade[],
+  incomingGrades: readonly Grade[],
+  hasPriorSync: boolean,
+): { fresh: Grade[]; nextKeys: string[] } {
+  const hasBaseline = previousKeys !== undefined || existingGrades.length > 0 || hasPriorSync;
+  if (!hasBaseline) {
+    return { fresh: [], nextKeys: [...new Set(incomingGrades.map(g => g.key))] };
+  }
+  const known = new Set<string>(previousKeys ?? existingGrades.map(g => g.key));
+  const fresh: Grade[] = [];
+  for (const grade of incomingGrades) {
+    if (!known.has(grade.key)) {
+      known.add(grade.key);
+      fresh.push(grade);
+    }
+  }
+  return { fresh, nextKeys: [...known] };
+}
+
+/** 构造新出成绩的系统通知内容（单门直出课程与分数，多门合并摘要避免轰炸），点击直达成绩页。 */
+export function buildGradeNotification(fresh: readonly Grade[]): Omit<NotificationSpec, 'at'> | null {
+  if (!fresh.length) return null;
+  if (fresh.length === 1) {
+    const g = fresh[0]!;
+    const detail = [
+      g.scoreText,
+      g.credit > 0 ? `${g.credit} 学分` : '',
+      g.reportedPoint !== null ? `绩点 ${g.reportedPoint}` : '',
+    ].filter(Boolean).join(' · ');
+    return {
+      id: 'grade:' + hashText(g.key),
+      title: `新成绩公布：${g.name}`,
+      body: detail || '已公布最新考试成绩，点按查看详情',
+      threadId: 'grades',
+      deepLink: 'superjlu://tab/grades',
+    };
+  }
+  const summary = fresh.slice(0, 3).map(g => `${g.name} ${g.scoreText}`).join('、')
+    + (fresh.length > 3 ? ` 等 ${fresh.length} 门` : '');
+  return {
+    id: 'grade-batch:' + hashText(fresh.map(g => g.key).sort().join('|')),
+    title: `公布 ${fresh.length} 门新成绩`,
+    body: summary,
+    threadId: 'grades',
+    deepLink: 'superjlu://tab/grades',
+  };
 }

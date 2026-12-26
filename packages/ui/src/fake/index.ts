@@ -18,7 +18,7 @@ export interface FakeOptions { now?: () => Date; simulatorBase?: string; seed?: 
 const MODULES: ModuleId[] = ['schedule', 'grades', 'exams', 'calendar', 'periods', 'officialGpa', 'completion', 'plan', 'adjustments', 'notices'];
 const DEFAULT_PREFS: Prefs = {
   theme: 'system', route: 'direct', gpaRule: 'auto', cohort: 2024, defaultScheme: 'comprehensive', applyAdjustments: true,
-  classReminderMinutes: 15, lockscreenNextClass: false, roomFavorites: [], noticeChannels: ['oa', 'college:cs'], updateChannel: 'stable',
+  classReminderMinutes: 15, lockscreenNextClass: false, gradeNotify: false, noticeNotify: false, roomFavorites: [], noticeChannels: ['oa', 'college:cs'], updateChannel: 'stable',
 };
 const err = (code: UserError['code'], message: string): UserError => ({ code, message });
 

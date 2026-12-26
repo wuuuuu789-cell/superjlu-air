@@ -18,6 +18,7 @@ import org.json.JSONObject;
 
 final class Reminders {
     static final String PLAN = "reminders";
+    private static final String GRADES_CHANNEL = "grade-updates";
     private static final String NOTICES_CHANNEL = "notice-updates";
     private static final String NEXT_CHANNEL = "next-class";
     private static final String SCHEDULED_EXTRA = "io.github.sweetcornna.superjlu.SCHEDULED";
@@ -33,7 +34,8 @@ final class Reminders {
         if (Build.VERSION.SDK_INT < 26) return;
         manager(context).createNotificationChannels(java.util.Arrays.asList(
                 new NotificationChannel(PLAN, context.getString(R.string.notif_reminders), NotificationManager.IMPORTANCE_DEFAULT),
-                new NotificationChannel(NOTICES_CHANNEL, context.getString(R.string.notif_notices), NotificationManager.IMPORTANCE_DEFAULT),
+                new NotificationChannel(GRADES_CHANNEL, context.getString(R.string.notif_grades), NotificationManager.IMPORTANCE_HIGH),
+                new NotificationChannel(NOTICES_CHANNEL, context.getString(R.string.notif_notices), NotificationManager.IMPORTANCE_HIGH),
                 new NotificationChannel(NEXT_CHANNEL, context.getString(R.string.notif_next_class), NotificationManager.IMPORTANCE_LOW)));
     }
 
@@ -41,7 +43,8 @@ final class Reminders {
         var intent = new Intent(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (link.startsWith("superjlu://")) intent.setAction(Intent.ACTION_VIEW).setData(Uri.parse(link));
-        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+        return PendingIntent.getActivity(context, link.hashCode(), intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     static void replace(ShellApp app, JSONArray list) throws Exception {
@@ -225,7 +228,8 @@ final class Reminders {
                 throw new HostFailure("conflict", "通知所属档案已更新");
             }
             if (!manager(app).areNotificationsEnabled()) throw new HostFailure("denied", "通知权限未授予");
-            post(app, data, NOTICES_CHANNEL, R.color.sj_accent);
+            String channel = "grades".equals(data.optString("threadId")) ? GRADES_CHANNEL : NOTICES_CHANNEL;
+            post(app, data, channel, R.color.sj_accent);
             return null;
         });
     }
@@ -233,7 +237,9 @@ final class Reminders {
     private static void post(ShellApp context, JSONObject data, String channel, int color) throws Exception {
         String id = data.getString("id");
         String title = data.getString("title"), body = data.getString("body");
-        var builder = builder(context, channel, NotificationManager.IMPORTANCE_DEFAULT)
+        int importance = GRADES_CHANNEL.equals(channel) || NOTICES_CHANNEL.equals(channel)
+                ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT;
+        var builder = builder(context, channel, importance)
                 .setColor(context.getColor(color))
                 .setContentTitle(title).setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))
@@ -293,8 +299,10 @@ final class Reminders {
         if (Build.VERSION.SDK_INT >= 26) {
             builder = new Notification.Builder(c, channel);
         } else {
-            builder = new Notification.Builder(c)
-                    .setPriority(priority == NotificationManager.IMPORTANCE_LOW ? Notification.PRIORITY_LOW : Notification.PRIORITY_DEFAULT);
+            int legacy = priority == NotificationManager.IMPORTANCE_LOW ? Notification.PRIORITY_LOW
+                    : priority == NotificationManager.IMPORTANCE_HIGH ? Notification.PRIORITY_HIGH
+                    : Notification.PRIORITY_DEFAULT;
+            builder = new Notification.Builder(c).setPriority(legacy);
         }
         return builder.setSmallIcon(R.drawable.notif_icon).setVisibility(Notification.VISIBILITY_PRIVATE);
     }

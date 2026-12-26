@@ -38,20 +38,34 @@ function applyPlatform(i: AppInfo) {
 }
 
 const KEEPALIVE_MS = 15 * 60 * 1000;
+const ALERT_POLL_MS = 30 * 60 * 1000;
 let lastKeepaliveAt = Date.now();
+let lastAlertPollAt = Date.now();
 let keepalivePending = false;
 
-/** 前台节流保活：距上次保活 ≥ 15 分钟且用户已登录、在线、不在「更多」页（遵守 ui-P7）时静默续期一次。 */
+/** 前台节流保活与提醒巡检：距上次保活 ≥ 15 分钟且已登录、在线、不在「更多」页（遵守 ui-P7）时静默续期；若开启了成绩/关注通知提醒，每 30 分钟顺手静默拉取最新成绩与通知以触发系统推送。 */
 function maybeKeepalive() {
   if (keepalivePending || document.visibilityState === 'hidden') return;
-  if (Date.now() - lastKeepaliveAt < KEEPALIVE_MS) return;
-  if (nav.value.tab === 'more') return;
+  const nowMs = Date.now();
+  const needKeepalive = nowMs - lastKeepaliveAt >= KEEPALIVE_MS;
   const st = state.peek();
-  if (!st.account || st.demo || !st.network.online) return;
+  if (!st || !st.account || st.demo || !st.network.online) return;
+  const wantGrades = !!st.prefs.gradeNotify;
+  const wantNotices = !!st.prefs.noticeNotify;
+  const needAlertPoll = (wantGrades || wantNotices) && nowMs - lastAlertPollAt >= ALERT_POLL_MS;
+  if (!needKeepalive && !needAlertPoll) return;
+  if (nav.value.tab === 'more') return;
   if (st.login.step !== 'idle' || st.vpnLogin.step !== 'idle') return;
-  lastKeepaliveAt = Date.now();
   keepalivePending = true;
-  void ctx.app.auth.check().catch(() => {}).finally(() => { keepalivePending = false; });
+  if (needKeepalive) lastKeepaliveAt = nowMs;
+  if (needAlertPoll) lastAlertPollAt = nowMs;
+  void (async () => {
+    if (needKeepalive) await ctx.app.auth.check().catch(() => {});
+    if (needAlertPoll) {
+      if (wantGrades) await ctx.app.sync.module('grades').catch(() => {});
+      if (wantNotices) await ctx.app.notices.refresh().catch(() => {});
+    }
+  })().finally(() => { keepalivePending = false; });
 }
 
 /** 宿主事件 → UI 行为。返回键顺序：浮层 → 子页出栈 → 回课表 → 交还原生（退到后台）。 */
@@ -147,11 +161,21 @@ async function boot() {
     // Mac 本地 Android 演示台实时控制消息（仅同源父窗体）
     addEventListener('message', e => {
       if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
-      const msg = e.data as { type?: string; tabs?: OptionalDockTab[]; theme?: 'light' | 'dark' | 'system'; tab?: string };
+      const msg = e.data as { type?: string; tabs?: OptionalDockTab[]; theme?: 'light' | 'dark' | 'system'; tab?: string; kind?: 'grade' | 'notice' };
       if (msg.type === 'sj-demo:dock' && Array.isArray(msg.tabs)) { setDockMiddle(host, msg.tabs); rehome(); }
       else if (msg.type === 'sj-demo:theme' && msg.theme) { void app.settings.set('theme', msg.theme); }
       else if (msg.type === 'sj-demo:tab' && msg.tab) { openDeepLink('#/' + msg.tab); }
       else if (msg.type === 'sj-demo:onboarding') { void import('./components/DockCustomize.tsx').then(m => m.openDockCustomize(true)); }
+      else if (msg.type === 'sj-demo:test-notify') {
+        const st = state.peek();
+        if (msg.kind === 'grade') {
+          if (!st.prefs.gradeNotify) { void import('./app/toast.ts').then(m => m.toast('请先在「更多 → 外观与提醒」开启「新成绩公布提醒」')); return; }
+          void host.notify.show({ id: 'demo-grade-' + Date.now(), title: '新成绩公布：人工智能原理', body: '96 · 3 学分 · 绩点 4.0', threadId: 'grades', deepLink: 'superjlu://tab/grades' });
+        } else if (msg.kind === 'notice') {
+          if (!st.prefs.noticeNotify) { void import('./app/toast.ts').then(m => m.toast('请先在「更多 → 外观与提醒」开启「关注校内通知提醒」')); return; }
+          void host.notify.show({ id: 'demo-notice-' + Date.now(), title: '关注通知：推免 / 奖学金', body: '关于开展 2026–2027 学年本科生国家奖学金评审工作的通知', threadId: 'notices', deepLink: 'superjlu://tab/notices' });
+        }
+      }
     });
   }
 

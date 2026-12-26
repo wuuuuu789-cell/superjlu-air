@@ -57,6 +57,7 @@ export interface ModuleContext {
   host: HostBridge;
   simulatorBase?: string;
   noticeChannels(): Prefs['noticeChannels'];
+  noticeNotify?(): boolean;
   channel(): Prefs['updateChannel'];
   termId(): string | null;
   browserVpnUrl(url: string): string;
@@ -464,6 +465,7 @@ function assembleApp(host: HostBridge, options: CoreOptions, getDemo?: () => Ret
   const ctx: ModuleContext = {
     host, client, persist, clock, simulatorBase: options.simulatorBase,
     noticeChannels: () => store.get().prefs.noticeChannels,
+    noticeNotify: () => store.get().prefs.noticeNotify,
     channel: () => store.get().prefs.updateChannel,
     termId: () => store.get().calendar?.termId || null,
     browserVpnUrl: encodeVpnUrl,
@@ -661,10 +663,12 @@ function assembleApp(host: HostBridge, options: CoreOptions, getDemo?: () => Ret
       const student = batch.student();
       const commitGrades = module === 'grades' || module === 'officialGpa' ? (await import('./jwxt/official.ts')).commitGradeSync : undefined;
       let committedStatus = status;
+      let gradeAlert: Parameters<HostBridge['notify']['show']>[0] | undefined;
       const writing = editProfile(record => {
         committedStatus = status;
+        gradeAlert = undefined;
         if (module !== 'notices' && result !== undefined) {
-          if (commitGrades) committedStatus = commitGrades(record, result as JwxtResult['grades' | 'officialGpa'], status);
+          if (commitGrades) committedStatus = commitGrades(record, result as JwxtResult['grades' | 'officialGpa'], status, n => { gradeAlert = n; });
           else applyResult(record, module, result);
         }
         const { studentId, name } = student, account = record.account;
@@ -678,6 +682,7 @@ function assembleApp(host: HostBridge, options: CoreOptions, getDemo?: () => Ret
       }, guard, module);
       try { await (!syncing && module === 'periods' ? publishAfter(writing) : writing); }
       catch (error) { staleSyncWrite(error); return staleStatus(); }
+      if (gradeAlert && revision === epoch && !demo) await host.notify.show(gradeAlert).catch(() => {});
       if (failure) patch({ session: expiredSession(store.get().session, failure, status.at!) });
       return committedStatus;
     })().finally(() => { if (running.get(module) === operation) running.delete(module); finish(); });

@@ -946,7 +946,7 @@ function sessionMarks(before: StateArchive | undefined, after: StateArchive) {
 }
 const effects = {
   init: only(...migrationKeys, 'migrationOwner', 'auxiliary.gpa_endpoint', 'legacySessionHandled'),
-  'sync.all': only(...active([...termKeys, 'sync', 'schoolGrades', 'periods', 'officialGpa', 'plan', 'completion',
+  'sync.all': only(...active([...termKeys, 'sync', 'schoolGrades', 'notifiedGradeKeys', 'periods', 'officialGpa', 'plan', 'completion',
     'account', 'prefs.cohort']), ...noticeKeys, 'auxiliary.gpa_endpoint'),
   'sync.schedule': { paths: active([...termKeys, 'sync.schedule', 'sync.calendar', 'sync.adjustments', 'sync.exams']), check(before, after) {
     if ((before?.active.term ?? '') !== after.active.term) return; // 换学期会按学期重置各学期模块状态
@@ -955,7 +955,7 @@ const effects = {
       assert.ok(same(after.active[key], before?.active[key] ?? blankSaved()[key]), '单项课表同步改变了 ' + key);
     }
   } },
-  'sync.grades': { paths: ['active.sync.grades', 'active.schoolGrades', 'active.officialGpa', 'active.account', 'active.prefs.cohort'],
+  'sync.grades': { paths: ['active.sync.grades', 'active.schoolGrades', 'active.notifiedGradeKeys', 'active.officialGpa', 'active.account', 'active.prefs.cohort'],
     check(before, after) { unchangedSync(before, after, ['grades'], '单项成绩同步'); fallbackConsistent(after); } },
   'sync.officialGpa': { paths: ['active.sync.officialGpa', 'active.officialGpa', 'active.account', 'active.prefs.cohort', 'auxiliary.gpa_endpoint'],
     check(before, after) { unchangedSync(before, after, ['officialGpa'], '单项官方绩点同步'); fallbackConsistent(after); } },

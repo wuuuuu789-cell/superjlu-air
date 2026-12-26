@@ -74,6 +74,26 @@ const STUDIO_HTML = `<!doctype html>
   .battery::after { content: ""; position: absolute; right: -3px; top: 2px; width: 2px; height: 4px; border-radius: 0 1px 1px 0; background: currentColor; }
   .gesture-pill { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); width: 112px; height: 4px; border-radius: 99px; background: rgba(15, 23, 42, 0.26); z-index: 20; pointer-events: none; transition: background 200ms; }
   .phone-screen.dark .gesture-pill { background: rgba(255, 255, 255, 0.3); }
+  .notif-banner {
+    position: absolute; top: 38px; left: 12px; right: 12px; z-index: 30;
+    display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; border-radius: 20px;
+    background: rgba(255, 255, 255, 0.86); color: #0f172a;
+    backdrop-filter: blur(22px) saturate(2); -webkit-backdrop-filter: blur(22px) saturate(2);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18); cursor: pointer;
+    transform: translateY(-130%); opacity: 0; pointer-events: none;
+    transition: transform 320ms cubic-bezier(.22, 1.2, .36, 1), opacity 200ms;
+  }
+  .phone-screen.dark .notif-banner {
+    background: rgba(28, 35, 48, 0.88); color: #f1f5f9;
+    border-color: rgba(255, 255, 255, 0.16); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+  }
+  .notif-banner.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .notif-badge { width: 28px; height: 28px; border-radius: 9px; background: #0063cc; color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
+  .notif-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .notif-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; opacity: 0.68; }
+  .notif-title { font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .notif-body { font-size: 12px; opacity: 0.82; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   iframe#phone { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
   .stage-caption { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 10px; }
   .dot-live { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.2); }
@@ -131,6 +151,14 @@ const STUDIO_HTML = `<!doctype html>
           <span>10:20</span>
           <span class="status-icons"><span>5G</span><span>Wi-Fi</span><i class="battery"></i></span>
         </div>
+        <div class="notif-banner" id="notif-banner" role="button" tabindex="0">
+          <span class="notif-badge">J</span>
+          <div class="notif-copy">
+            <div class="notif-head"><span>SuperJLU</span><span>刚刚</span></div>
+            <div class="notif-title" id="notif-title"></div>
+            <div class="notif-body" id="notif-body"></div>
+          </div>
+        </div>
         <iframe id="phone" title="SuperJLU Android 实时预览"></iframe>
         <div class="gesture-pill"></div>
       </div>
@@ -176,8 +204,12 @@ const STUDIO_HTML = `<!doctype html>
     </div>
 
     <div class="group">
-      <div class="group-label">首次进入引导</div>
-      <button class="ctrl primary" id="btn-onboard">✨ 模拟首次进入底栏自定义弹窗</button>
+      <div class="group-label">首次引导与手机推送测试</div>
+      <div class="row cols-2">
+        <button class="ctrl primary" id="btn-onboard" style="grid-column:1 / -1">✨ 模拟首次进入底栏自定义弹窗</button>
+        <button class="ctrl" data-test-notify="grade">模拟新成绩推送</button>
+        <button class="ctrl" data-test-notify="notice">模拟关注通知推送</button>
+      </div>
     </div>
 
     <div class="group">
@@ -297,6 +329,31 @@ const STUDIO_HTML = `<!doctype html>
       sessionStorage.setItem('sj-mock-prefs', JSON.stringify(filtered));
     } catch {}
     loadPhone({ onboarding: true });
+  });
+
+  const notifBanner = document.getElementById('notif-banner');
+  const notifTitle = document.getElementById('notif-title');
+  const notifBody = document.getElementById('notif-body');
+  let notifTimer = null, notifLink = '';
+
+  function showNotif(n) {
+    notifTitle.textContent = n.title || 'SuperJLU 提醒';
+    notifBody.textContent = n.body || '';
+    notifLink = n.deepLink || '';
+    notifBanner.classList.add('show');
+    clearTimeout(notifTimer);
+    notifTimer = setTimeout(() => notifBanner.classList.remove('show'), 4500);
+  }
+  notifBanner.addEventListener('click', () => {
+    notifBanner.classList.remove('show');
+    const m = /^superjlu:\/\/(?:tab\/)?([a-z]+)/.exec(notifLink);
+    if (m) post({ type: 'sj-demo:tab', tab: m[1] });
+  });
+  window.addEventListener('message', e => {
+    if (e.origin === location.origin && e.data?.type === 'sj-demo:notify' && e.data.payload) showNotif(e.data.payload);
+  });
+  document.querySelectorAll('[data-test-notify]').forEach(btn => {
+    btn.addEventListener('click', () => post({ type: 'sj-demo:test-notify', kind: btn.dataset.testNotify }));
   });
 
   document.getElementById('btn-reload').addEventListener('click', () => loadPhone());

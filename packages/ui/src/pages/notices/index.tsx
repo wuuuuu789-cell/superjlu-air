@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { effect, signal } from '@preact/signals';
 import type { NoticeDetail, NoticeItem, NoticeSource } from '../../types.ts';
 import type { NoticeRefreshResult } from '../../../../core/src/notices/index.ts';
-import { state, ctx, today, isMobile, loginDone, onScopeChange, profileOf } from '../../app/context.ts';
+import { state, ctx, today, isMobile, hasCap, info, loginDone, onScopeChange, profileOf } from '../../app/context.ts';
 import { push, pop, goTab, intent, dispatch } from '../../app/nav.ts';
 import { registerKeys } from '../../app/keys.ts';
 import { toast } from '../../app/toast.ts';
@@ -398,6 +398,15 @@ function ManagePage(_: PageProps) {
     } catch (e) { fail(e); }
   }
   const hits = (id: string) => st.notices.reduce((k, n) => k + (n.matched.includes(id) ? 1 : 0), 0);
+  async function toggleNoticeNotify(on: boolean) {
+    if (on) {
+      const p = await ctx.host.notify.permission(true).catch(() => 'denied' as const);
+      const unknown = p === 'default' && info.value.platform === 'linux';
+      if (p !== 'granted' && !unknown) { toast('没有通知权限：请在系统设置里允许 SuperJLU 发送通知', { kind: 'error' }); return; }
+      if (unknown) toast('无法确认通知权限；如果收不到提醒，请在系统设置里允许 SuperJLU 发送通知');
+    }
+    await ctx.app.settings.set('noticeNotify', on).catch(fail);
+  }
   return (
     <div class="page notices nmanage">
       <PageHeader title="频道与订阅" />
@@ -430,6 +439,14 @@ function ManagePage(_: PageProps) {
         </>
       ) : (
         <>
+          {hasCap('notifications') && (
+            <ListGroup header="推送提醒" footer="开启后，有新公告命中下方关键词时会自动推送系统通知（与「更多 → 外观与提醒」同步）。">
+              <div class="nchan">
+                <label class="t-body" for="notices-push-switch">命中关键词时推送手机通知</label>
+                <Switch id="notices-push-switch" label="命中关键词时推送手机通知" checked={!!st.prefs.noticeNotify} onChange={v => void toggleNoticeNotify(v)} />
+              </div>
+            </ListGroup>
+          )}
           <ListGroup header="添加关键词" footer="匹配标题或发布单位，刷新时生效。">
             {st.demo ? <div class="row-pad note">演示模式不能添加订阅；退出演示并登录后可用。</div> : (
               <div class="nsub-form">

@@ -112,6 +112,8 @@ export interface Prefs {
   applyAdjustments: boolean;
   classReminderMinutes: number | null;    // null = 关
   lockscreenNextClass: boolean;
+  gradeNotify: boolean;                   // 考试成绩新出时发送系统通知
+  noticeNotify: boolean;                  // 关注的校内通知有新匹配时发送系统通知
   roomFavorites: string[];
   noticeChannels: NoticeSource[];
   updateChannel: 'stable' | 'off';

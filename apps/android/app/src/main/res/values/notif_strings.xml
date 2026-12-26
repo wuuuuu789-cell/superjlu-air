@@ -1,6 +1,7 @@
 <resources>
     <string name="notif_reminders">上课提醒</string>
-    <string name="notif_notices">通知更新</string>
+    <string name="notif_grades">新成绩提醒</string>
+    <string name="notif_notices">关注通知提醒</string>
     <string name="notif_next_class">下一节课</string>
     <string name="background_title">小组件与后台设置</string>
     <string name="background_open">打开后台设置</string>

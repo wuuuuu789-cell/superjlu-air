@@ -120,7 +120,10 @@ export function createMockHost(params: URLSearchParams = new URLSearchParams(loc
     notify: {
       async permission() { rec('notify.permission'); return 'granted'; },
       async schedule(list) { rec('notify.schedule', list.length); },
-      async show(n) { rec('notify.show', n.title); },
+      async show(n) {
+        rec('notify.show', n.title);
+        try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'sj-demo:notify', payload: n }, location.origin); } catch { /* 跨域忽略 */ }
+      },
     },
     widget: { async publish(s) { rec('widget.publish', s.sessions.length); host.lastWidget = s; } },
     ui: {

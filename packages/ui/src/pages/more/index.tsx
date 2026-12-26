@@ -195,6 +195,11 @@ async function setLockscreen(on: boolean) {
   if (on && !(await notifyAllowed())) return;
   await setPref('lockscreenNextClass', on);
 }
+/** 考试成绩新出提醒 / 关注校内通知提醒：开启前统一请求系统通知权限，未授权不保存。 */
+async function setAlertToggle(key: 'gradeNotify' | 'noticeNotify', on: boolean) {
+  if (on && !(await notifyAllowed())) return;
+  await setPref(key, on);
+}
 
 // ---------- 数据 ----------
 async function saveText(name: string, mime: string, text: string) {
@@ -430,6 +435,18 @@ function MorePage(_: PageProps) {
         </div>
         {hasCap('schedule-notifications') && (
           <ListRow id="more-reminder" icon="clock" title="上课提醒" value={reminderLabel(st.prefs.classReminderMinutes)} subtitle={reminderCoverage(st.prefs.classReminderMinutes, st.classReminderCoveredThrough)} chevron onClick={() => void pickReminder(document.getElementById('more-reminder'))} />
+        )}
+        {hasCap('notifications') && (
+          <>
+            <div class="more-row-switch">
+              <label class="t-body" for="more-grade-notify">新成绩公布提醒<span class="note sub">教务同步发现新出成绩时推送手机通知</span></label>
+              <Switch id="more-grade-notify" label="新成绩公布提醒" checked={!!st.prefs.gradeNotify} onChange={v => void setAlertToggle('gradeNotify', v)} />
+            </div>
+            <div class="more-row-switch">
+              <label class="t-body" for="more-notice-notify">关注校内通知提醒<span class="note sub">{st.subscriptions.length ? `已关注 ${st.subscriptions.length} 个关键词 · 命中新公告即推送` : '在「通知 → 频道与订阅」添加关键词后生效'}</span></label>
+              <Switch id="more-notice-notify" label="关注校内通知提醒" checked={!!st.prefs.noticeNotify} onChange={v => void setAlertToggle('noticeNotify', v)} />
+            </div>
+          </>
         )}
         {i.platform === 'android' && hasCap('notifications') && (
           <div class="more-row-switch">

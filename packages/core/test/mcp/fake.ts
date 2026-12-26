@@ -39,7 +39,7 @@ export function fakeSuperJLU() {
     session: { jwxt: 'ok', vpn: 'none', checkedAt: null }, login: { step: 'idle' }, vpnLogin: { step: 'idle' },
     network: { online: true, campus: true, lastCheck: null },
     prefs: { theme: 'system', route: 'direct', gpaRule: 'jlu-2016', cohort: 2026, defaultScheme: 'comprehensive',
-      applyAdjustments: true, classReminderMinutes: null, lockscreenNextClass: false, roomFavorites: [],
+      applyAdjustments: true, classReminderMinutes: null, lockscreenNextClass: false, gradeNotify: false, noticeNotify: false, roomFavorites: [],
       noticeChannels: ['oa', 'college:cs'], updateChannel: 'off' },
     calendar: { termId: '2026-1', termName: '秋季', termStart: '2026-08-31', weeks: 20, source: 'school' },
     periods: [{ n: 1, start: '08:00', end: '08:45' }, { n: 2, start: '08:55', end: '09:40' }],

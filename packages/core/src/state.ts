@@ -20,8 +20,8 @@ export const initialStatuses = () => fromEntries(moduleIds.map(module => [module
 export const initialSession = (): AppState['session'] => ({ jwxt: 'none', vpn: 'none', checkedAt: null });
 export const defaultPrefs = (): Prefs => ({
   theme: 'system', route: 'direct', gpaRule: 'auto', cohort: null, defaultScheme: 'comprehensive',
-  applyAdjustments: true, classReminderMinutes: null, lockscreenNextClass: false, roomFavorites: [],
-  noticeChannels: ['oa'], updateChannel: 'stable',
+  applyAdjustments: true, classReminderMinutes: null, lockscreenNextClass: false, gradeNotify: false, noticeNotify: false,
+  roomFavorites: [], noticeChannels: ['oa'], updateChannel: 'stable',
 });
 
 type TermData = Pick<JwxtResult, 'schedule' | 'calendar' | 'exams' | 'adjustments'>;
@@ -48,6 +48,7 @@ export interface SavedState {
   overlay: OverlayDoc;
   overlayUndo?: { term: string; before: OverlayDoc };
   schoolGrades: Grade[];
+  notifiedGradeKeys?: string[];
   imported?: { name: string; notes: string[]; grades: Grade[] };
   gradeSource: AppState['gradeSource'];
   schemes: Scheme[];

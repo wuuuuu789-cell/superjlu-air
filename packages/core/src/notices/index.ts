@@ -19,6 +19,7 @@ interface Context {
   client: SchoolClient; persist: Persist; clock: Clock; host: HostBridge;
   /** The integrating core supplies the current preference on each refresh. */
   noticeChannels?: () => NoticeSource[];
+  noticeNotify?: () => boolean;
   simulatorBase?: string;
   requireCurrent?: () => void;
   readCache?: () => NoticeCache;
@@ -339,14 +340,68 @@ export function createNoticesModule(ctx: Context) {
     await init();
     const sources = [...new Set(ctx.noticeChannels?.() ?? ['oa' as const])];
     const results = await settleAll(sources.map(source => refreshChannel(source, more)));
-    const completed = flatMap(results, result => result.status === 'fulfilled' ? [result.value] : []);
-    if (completed.length) await commit(latest => completed.reduce((cache, result) => result.reduce(cache), latest));
+    const completed = flatMap(results, (result, idx) => result.status === 'fulfilled' ? [{ source: sources[idx]!, value: result.value }] : []);
+    let claimed: NoticeMatch[] = [];
+    const at = shanghaiTime(ctx.clock.now());
+    const wantNotify = !more && !!ctx.noticeNotify?.();
+    if (completed.length) {
+      await commit(latest => {
+        const baseline = new Map<NoticeSource, { has: boolean; known: Set<string> }>();
+        if (wantNotify) {
+          for (const { source } of completed) {
+            const seen = latest.seen?.[source];
+            const priorItems = latest.items.filter(item => item.source === source);
+            baseline.set(source, {
+              has: !!seen || priorItems.length > 0,
+              known: new Set([...(seen ?? []), ...priorItems.map(item => item.id)]),
+            });
+          }
+        }
+        let cache = completed.reduce((acc, entry) => entry.value.reduce(acc), latest);
+        if (wantNotify) {
+          const nextSeen = { ...cache.seen };
+          const candidates: NoticeMatch[] = [];
+          for (const { source, value } of completed) {
+            if (value.failure) continue;
+            const info = baseline.get(source)!;
+            const fresh = cache.items.filter(item => item.source === source && value.found.has(articleKey(item)) && !info.known.has(item.id));
+            nextSeen[source] = [...new Set([...fresh.map(item => item.id), ...info.known])];
+            if (info.has && cache.subscriptions.length) {
+              for (const item of fresh) {
+                const body = cache.details[articleKey(item)]?.text ?? '';
+                for (const rule of cache.subscriptions) {
+                  const words = ruleHits(rule, item, source, body);
+                  if (words.length) candidates.push({ ...item, ruleId: rule.id, keywordsHit: words, matchedAt: at });
+                }
+              }
+            }
+          }
+          cache = { ...cache, seen: nextSeen };
+          if (candidates.length) {
+            const claim = claimNoticeMatches(cache, candidates);
+            claimed = claim.hits;
+            cache = claim.cache;
+          }
+        }
+        return cache;
+      });
+    }
+    if (wantNotify && claimed.length) {
+      ctx.requireCurrent?.();
+      await settleAll(claimed.map(item => ctx.host.notify.show({
+        id: 'notice:' + item.ruleId + ':' + item.id,
+        title: '关注通知：' + item.keywordsHit.join(' / '),
+        body: item.title,
+        threadId: 'notices',
+        deepLink: 'superjlu://tab/notices',
+      })));
+    }
     const error = results.find(r => r.status === 'rejected');
     if (error?.status === 'rejected') throw error.reason;
     // 学院频道没有分页；OA 栏目看保存的翻页位置
     const pages = current().oaPages;
     const hasMore = sources.some(source => isOa(source) && !!pages?.[oaChannel(source)]?.more);
-    const failure = completed.find(result => result.failure)?.failure;
+    const failure = completed.find(entry => entry.value.failure)?.value.failure;
     if (!failure) return { hasMore };
     if (failure.error instanceof NetworkError) return { hasMore, partial: true, error: failure.error };
     throw failure.error;
