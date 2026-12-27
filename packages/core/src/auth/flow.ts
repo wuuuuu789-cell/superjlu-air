@@ -47,6 +47,74 @@ const IDLE: LoginStep = { step: 'idle' };
 const HEADER_IMAGE = 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8';
 const LOGIN_HEADERS = { Accept: HTML_ACCEPT, 'Upgrade-Insecure-Requests': '1' };
 const OTP_WRONG = '微信验证码不正确或已过期';
+const TRANSIENT_CAS_COOKIES = new Set(['castgc', 'jsessionid', 'tpasssessionid', 'casid', 'recheck_mobile_error_info', 'recheck_djsendtime']);
+
+/** 保留同账号在 CAS 域下已种下的持久 Cookie（如信任设备/负载均衡 Cookie），剔除旧票据与会话 Cookie。 */
+export function seedCasTrust(sessions: Sessions, username: string): CookieJar {
+  const jar = sessions.newJar();
+  if (sessions.username !== username) return jar;
+  const keep = sessions.withCas().serialize().cookies.filter(cookie =>
+    cookie.expires !== null && !TRANSIENT_CAS_COOKIES.has(cookie.name.toLowerCase()));
+  if (keep.length) jar.import({ cookies: keep });
+  return jar;
+}
+
+/**
+ * 后台静默密码重连（仅在用户已勾选「记住密码」且 CAS 会话失效时调用）：
+ * - 绝不自动发送微信二次认证验证码（遇到二次认证立即返回 'need-2fa' 交由用户主动触发）
+ * - 遇到 429/5xx/学校故障时抛出 NetworkError，避免把学校临时异常误判为会话过期
+ */
+export async function silentCasLogin(
+  transport: Pick<Transport, 'request'>,
+  jar: CookieJar,
+  route: Route,
+  cred: Credential,
+): Promise<'ok' | 'need-2fa' | 'wrong-password' | 'failed'> {
+  const service = route === 'webvpn' ? VPN_SERVICE : CAS_SERVICE;
+  const loginUrl = casLoginUrl(service);
+  const initial = await transport.request(jar, 'direct', 'GET', loginUrl, { raw: true, headers: LOGIN_HEADERS });
+  if (initial.status === 429 || initial.status >= 500) {
+    throw new NetworkError('http', `统一认证 HTTP ${initial.status}`, initial.status);
+  }
+  if (landed(initial, route)) {
+    if (route === 'webvpn') await confirmVpn(transport, jar, initial);
+    return 'ok';
+  }
+  if (initial.status !== 200) return 'failed';
+  const { classifyLoginHtml, loginFormAction, readLoginPage, schoolFault } = await import('./html.ts');
+  const page = readLoginPage(initial.text());
+  if (schoolFault(page.message)) throw new NetworkError('http', page.message, initial.status);
+  const lt = page.fields.get('lt');
+  if (!lt) return 'failed';
+  const { strEnc } = await import('../crypto/des.ts');
+  const form = {
+    rsa: strEnc(cred.username + cred.password + lt), ul: cred.username.length, pl: cred.password.length,
+    sl: 0, lt, execution: page.fields.get('execution') || 'e1s1', _eventId: 'submit',
+    ...fromEntries(page.remember),
+  };
+  const reply = await transport.request(jar, 'direct', 'POST', loginFormAction(page, loginUrl), {
+    form, raw: true, idempotent: false, casRedirect: true,
+    headers: {
+      ...LOGIN_HEADERS, Origin: CAS_ORIGIN, Referer: loginUrl, 'Cache-Control': 'max-age=0',
+      'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate',
+      'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-User': '?1',
+    },
+  });
+  if (reply.status === 429 || reply.status >= 500) {
+    throw new NetworkError('http', `统一认证 HTTP ${reply.status}`, reply.status);
+  }
+  const text = reply.text();
+  const result = readLoginPage(text);
+  if (schoolFault(result.message)) throw new NetworkError('http', result.message, reply.status);
+  const step = classifyLoginHtml(text, result);
+  if (step === 'need-second-factor') return 'need-2fa';
+  if (step === 'success' && landed(reply, route)) {
+    if (route === 'webvpn') await confirmVpn(transport, jar, reply);
+    return 'ok';
+  }
+  if (step === 'wrong-password' || new URL(reply.url).origin === CAS_ORIGIN) return 'wrong-password';
+  return 'failed';
+}
 
 function rejected(code: UserError['code'], message: string): LoginStep {
   return { step: 'error', error: { code, message } };
@@ -157,7 +225,7 @@ export class LoginFlow {
       this.#attempt = undefined;
       return Promise.resolve(this.#publish(rejected('wrong-password', '请填写统一身份认证账号（邮箱前缀）和密码')));
     }
-    const attempt: Attempt = { jar: this.#options.sessions.newJar(), username, password, remember, epoch: this.#options.sessions.epoch,
+    const attempt: Attempt = { jar: seedCasTrust(this.#options.sessions, username), username, password, remember, epoch: this.#options.sessions.epoch,
       credentialRevision: this.#options.credentialRevision(username) };
     this.#attempt = attempt;
     return this.#run(attempt, { step: 'submitting' }, () => this.#start(attempt), true);

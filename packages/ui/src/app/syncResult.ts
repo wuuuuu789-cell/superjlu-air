@@ -26,13 +26,17 @@ export function syncToast(res: SyncMap, login = false) {
   if (o) toast(o.kind === 'ok' ? o.text : (login ? (o.kind === 'error' ? '登录成功，但' : '登录成功，') : '') + o.text, { kind: o.kind === 'ok' ? 'ok' : 'error', key: SYNC_TOAST });
 }
 
-/**
- * 全量同步并提示结果（侧栏、⌘R、宿主命令与登录后的自动同步共用）。UI9-3：记下发起时的档案（登录后传登录的账号），
- * 结果或错误回来时档案已换（退出登录、换账号、进出演示）就不提示——那是旧档案的任务，它的提示已随档案切换收起（main.tsx）。
- */
+/** 全量同步并提示结果；若因校内外切网导致通道错误，自动切通道后静默重试一次。 */
 export function syncAll(failText: (e: unknown) => string, login = false, owner = profileOf(state.peek())) {
   const mine = () => owner === profileOf(state.peek());
-  return ctx.app.sync.all().then(r => { if (mine()) syncToast(r, login); }, e => { if (mine()) toast(failText(e), { kind: 'error', key: SYNC_TOAST }); });
+  return ctx.app.sync.all().then(async r => {
+    if (!mine()) return;
+    if (!login && Object.values(r).some(s => s.status === 'error' && /^(?:need-vpn|offline|school-down)$/.test(s.error?.code ?? '')) &&
+        await import('./smartRoute.ts').then(m => m.smartSwitchRoute()).catch(() => null) && mine()) {
+      r = await ctx.app.sync.all();
+    }
+    if (mine()) syncToast(r, login);
+  }, e => { if (mine()) toast(failText(e), { kind: 'error', key: SYNC_TOAST }); });
 }
 
 export interface OkMemo { owner: string; at: string | null }

@@ -1,27 +1,38 @@
 import type { SessionState } from '../api.ts';
+import type { Credential } from '../auth/credentials.ts';
 import type { Response, Route, SchoolClient } from '../internal.ts';
 import { NetworkError, ParseError, SessionExpiredError } from '../internal.ts';
-import type { Sessions } from '../auth/sessions.ts';
+import type { SessionRecord, Sessions } from '../auth/sessions.ts';
+import { matchesSite } from '../auth/sites.ts';
 import { isVpnHost, routeUrl, VPN_SERVICE } from '../vpn/route.ts';
-import type { CookieJar } from './cookies.ts';
+import type { Cookie, CookieJar } from './cookies.ts';
 import { CAS_SERVICE, IEDU_ORIGIN, PORTAL, casLoginUrl, emapIndex, looksLikeLogin, siteFor } from './sites.ts';
 import { CasRedirect, mayReplay, Transport } from './transport.ts';
 import type { TransportOptions } from './transport.ts';
 import { requireEmapPermission, roomMetaGet } from './emap-policy.ts';
 import { parseUrl } from './url.ts';
 
+const SILENT_FAIL_COOLDOWN_MS = 5 * 60 * 1000;
+const isCasCookie = (cookie: Cookie) => cookie.domain === 'cas.jlu.edu.cn';
+const isVpnCookie = (cookie: Cookie) => isVpnHost(cookie.domain);
+
 export class NetworkClient implements SchoolClient {
   #transport: Transport;
   #sessions: Sessions;
+  #credential?: () => Credential | undefined;
   #refreshing = new WeakMap<CookieJar, Promise<boolean>>();
   #expired = new WeakSet<CookieJar>();
   #vpnRefreshing = new WeakMap<CookieJar, Promise<boolean>>();
   #vpnExpired = new WeakSet<CookieJar>();
+  #silentBlocked = new WeakSet<CookieJar>();
+  #lastSilentFailAt = 0;
+  #localRefreshSeq = 0;
   #entries = new WeakMap<CookieJar, Map<string, { pending: Promise<void>; cookie?: string }>>();
 
-  constructor(transport: Transport, sessions: Sessions) {
+  constructor(transport: Transport, sessions: Sessions, credential?: () => Credential | undefined) {
     this.#transport = transport;
     this.#sessions = sessions;
+    this.#credential = credential;
   }
 
   get route(): Route { return this.#sessions.route; }
@@ -34,7 +45,8 @@ export class NetworkClient implements SchoolClient {
 
   async #request(method: 'GET' | 'POST', url: string, opts: TransportOptions, prepare?: () => Promise<void>): Promise<Response> {
     const route = this.route;
-    const epoch = this.#sessions.epoch, fence = this.#sessions.fence('jwxt'), vpnFence = this.#sessions.fence('vpn');
+    const epoch = this.#sessions.epoch, vpnFence = this.#sessions.fence('vpn');
+    let fence = this.#sessions.fence('jwxt');
     const jar = this.#sessions.jar(route);
     const parsed = parseUrl(url);
     if (!parsed) throw new NetworkError('http', '该地址不在网络白名单中。');
@@ -46,6 +58,7 @@ export class NetworkClient implements SchoolClient {
       if (site && site !== 'college' && epoch !== this.#sessions.epoch) throw new SessionExpiredError(site);
       return response;
     };
+    const seqBefore = this.#localRefreshSeq;
     let error: unknown;
     try {
       return await send(jar, recover);
@@ -54,6 +67,7 @@ export class NetworkClient implements SchoolClient {
       if (caught instanceof NetworkError && caught.kind === 'need-vpn' && route === 'webvpn' && epoch === this.#sessions.epoch) {
         if (!opts.raw && opts.followRedirects !== false && mayReplay(method, original, opts) &&
             await this.#refreshVpn(jar, epoch, vpnFence) && epoch === this.#sessions.epoch) {
+          if (this.#localRefreshSeq !== seqBefore) fence = this.#sessions.fence('jwxt');
           try {
             return await send(this.#sessions.jar(route), recover);
           } catch (retryError) {
@@ -66,7 +80,7 @@ export class NetworkClient implements SchoolClient {
       }
     }
     if (error instanceof NetworkError && error.kind === 'need-vpn' && epoch === this.#sessions.epoch) {
-      await this.#sessions.markVpnExpired(vpnFence);
+      await this.#sessions.markVpnExpired(this.#localRefreshSeq !== seqBefore ? this.#sessions.fence('vpn') : vpnFence);
     }
     if (!(error instanceof SessionExpiredError) || !recover || epoch !== this.#sessions.epoch) throw error;
     if (!mayReplay(method, original, opts)) throw error;
@@ -74,10 +88,45 @@ export class NetworkClient implements SchoolClient {
     const target = service?.origin === IEDU_ORIGIN && !service.username && !service.password
       ? service.href : CAS_SERVICE;
     const activeJar = this.#sessions.jar(route);
-    if (!await this.#refresh(route, activeJar, epoch, target, fence, vpnFence) || epoch !== this.#sessions.epoch) throw error;
+    const activeVpnFence = this.#localRefreshSeq !== seqBefore ? this.#sessions.fence('vpn') : vpnFence;
+    if (!await this.#refresh(route, activeJar, epoch, target, fence, activeVpnFence) || epoch !== this.#sessions.epoch) throw error;
     await prepare?.();
     if (epoch !== this.#sessions.epoch) throw error;
     return send(this.#sessions.jar(route), false);
+  }
+
+  async #trySilentCas(stale: CookieJar, epoch: number, route: Route): Promise<CookieJar | null> {
+    if (this.#silentBlocked.has(stale) || !this.#sessions.record.cas?.cookies.length) return null;
+    const cred = this.#credential?.();
+    if (!cred?.username || !cred.password) return null;
+    if (this.#lastSilentFailAt && Date.now() - this.#lastSilentFailAt < SILENT_FAIL_COOLDOWN_MS) return null;
+    const { seedCasTrust, silentCasLogin } = await import('../auth/flow.ts');
+    if (epoch !== this.#sessions.epoch || this.#sessions.jar(route) !== stale) return null;
+    const authJar = seedCasTrust(this.#sessions, cred.username);
+    const outcome = await silentCasLogin(this.#transport, authJar, route, cred);
+    if (outcome === 'ok') {
+      this.#lastSilentFailAt = 0;
+      return authJar;
+    }
+    this.#silentBlocked.add(stale);
+    this.#lastSilentFailAt = Date.now();
+    return null;
+  }
+
+  async #obtainVpnJar(stale: CookieJar, epoch: number): Promise<CookieJar | null> {
+    const jar = this.#sessions.withCas();
+    if (this.#sessions.hasCas(jar)) {
+      const { openVpn } = await import('../vpn/session.ts');
+      try {
+        await openVpn(this.#transport, jar);
+        if (epoch !== this.#sessions.epoch || this.#sessions.jar('webvpn') !== stale) return null;
+        return jar;
+      } catch (caught) {
+        if (!(caught instanceof SessionExpiredError)) throw caught;
+      }
+    }
+    if (epoch !== this.#sessions.epoch || this.#sessions.jar('webvpn') !== stale) return null;
+    return this.#trySilentCas(stale, epoch, 'webvpn');
   }
 
   #refreshVpn(stale: CookieJar, epoch: number, vpnFence?: string): Promise<boolean> {
@@ -90,18 +139,42 @@ export class NetworkClient implements SchoolClient {
     return pending;
   }
 
+  #mergeVpn(latest: SessionRecord, jar: CookieJar) {
+    const fresh = jar.serialize().cookies.filter(isVpnCookie);
+    if (!fresh.length || !latest.owner) return undefined;
+    const merged = this.#sessions.newJar();
+    merged.import(latest.vpn);
+    merged.import({ cookies: fresh });
+    const cookies = merged.serialize().cookies.filter(isVpnCookie);
+    return cookies.length ? { username: latest.owner, cookies, state: 'ok' as const } : undefined;
+  }
+
+  async #commitRefreshedVpn(jar: CookieJar, fence?: string): Promise<boolean> {
+    const saved = await this.#sessions.update(latest => {
+      const vpn = this.#mergeVpn(latest, jar);
+      if (!vpn) return latest;
+      const casCookies = jar.serialize().cookies.filter(isCasCookie);
+      const siteChecks = { ...latest.siteChecks };
+      delete siteChecks.vpn;
+      if (casCookies.length) delete siteChecks.cas;
+      return {
+        ...latest,
+        siteChecks,
+        vpn,
+        cas: casCookies.length ? { username: latest.owner!, cookies: casCookies, state: 'ok' } : latest.cas,
+      };
+    }, fence, 'vpn');
+    if (saved) this.#localRefreshSeq++;
+    return saved;
+  }
+
   async #exchangeVpn(stale: CookieJar, epoch: number, vpnFence?: string): Promise<boolean> {
-    const jar = this.#sessions.withCas();
-    if (this.#sessions.hasCas(jar)) {
-      const { openVpn } = await import('../vpn/session.ts');
-      try {
-        await openVpn(this.#transport, jar);
-        if (epoch !== this.#sessions.epoch || this.#sessions.jar('webvpn') !== stale) return false;
-        return this.#sessions.refreshedVpn(jar, vpnFence);
-      } catch (caught) {
-        if (!(caught instanceof SessionExpiredError)) throw caught;
-      }
+    const renewed = await this.#obtainVpnJar(stale, epoch);
+    if (renewed) {
+      if (epoch !== this.#sessions.epoch || this.#sessions.jar('webvpn') !== stale) return false;
+      return this.#commitRefreshedVpn(renewed, vpnFence);
     }
+    if (epoch !== this.#sessions.epoch || this.#sessions.jar('webvpn') !== stale) return false;
     this.#vpnExpired.add(stale);
     await this.#sessions.markVpnExpired(vpnFence);
     return false;
@@ -115,6 +188,24 @@ export class NetworkClient implements SchoolClient {
     const pending = this.#exchange(route, stale, epoch, service, fence, vpnFence).finally(() => this.#refreshing.delete(stale));
     this.#refreshing.set(stale, pending);
     return pending;
+  }
+
+  async #commitRefreshed(route: Route, jar: CookieJar, fence?: string, bumpSeq = true): Promise<boolean> {
+    const saved = await this.#sessions.update(latest => {
+      const renewed = this.#sessions.login(route, jar, latest.owner!, true, latest);
+      const part = renewed[route]!;
+      part.cookies = [...latest[route]?.cookies.filter(cookie => !matchesSite(cookie.domain, 'jwxt')) ?? [],
+        ...part.cookies.filter(cookie => matchesSite(cookie.domain, 'jwxt'))];
+      const vpn = route === 'webvpn' ? this.#mergeVpn(latest, jar) : undefined;
+      if (!vpn || latest.vpn?.state === 'ok' && JSON.stringify(latest.vpn.cookies) === JSON.stringify(vpn.cookies)) {
+        return { ...latest, cas: renewed.cas, [route]: part };
+      }
+      const siteChecks = { ...latest.siteChecks };
+      delete siteChecks.vpn;
+      return { ...latest, siteChecks, cas: renewed.cas, [route]: part, vpn };
+    }, fence, 'jwxt');
+    if (saved && bumpSeq) this.#localRefreshSeq++;
+    return saved;
   }
 
   async #exchange(route: Route, stale: CookieJar, epoch: number, service: string, fence?: string, vpnFence?: string): Promise<boolean> {
@@ -140,24 +231,41 @@ export class NetworkClient implements SchoolClient {
         }
       }
       if (route === 'webvpn' && (isVpnHost(final.hostname) || final.searchParams.get('service') === VPN_SERVICE)) {
-        if (await this.#refreshVpn(stale, epoch, vpnFence) && epoch === this.#sessions.epoch) {
+        const renewed = await this.#obtainVpnJar(stale, epoch);
+        if (renewed && epoch === this.#sessions.epoch && this.#sessions.jar('webvpn') === stale) {
           const fresh = this.#sessions.newJar();
-          fresh.import(this.#sessions.jar('webvpn').serialize());
-          this.#sessions.withCas(fresh);
+          fresh.import(stale.serialize());
+          fresh.import(renewed.serialize());
           const second = await this.#transport.request(fresh, route, 'GET', casLoginUrl(service), {
             raw: true, headers: { Accept: 'text/html,*/*' },
           });
-          if (epoch !== this.#sessions.epoch) return false;
+          if (epoch !== this.#sessions.epoch || this.#sessions.jar(route) !== stale) return false;
           const secondFinal = new URL(second.url);
           if (secondFinal.origin === IEDU_ORIGIN && second.status === 200 && !await looksLikeLogin(secondFinal, second.text())) {
-            return this.#sessions.refreshed(route, fresh, fence);
+            return this.#commitRefreshed(route, fresh, fence);
           }
         }
         await this.#sessions.markVpnExpired(vpnFence);
         throw new NetworkError('need-vpn', '应用内 WebVPN 会话不可用，请重新连接。');
       }
       if (final.origin === IEDU_ORIGIN && reply.status === 200 && !await looksLikeLogin(final, reply.text())) {
-        return this.#sessions.refreshed(route, jar, fence);
+        return this.#commitRefreshed(route, jar, fence);
+      }
+    }
+    // CAS 票据本身已失效：若用户已记住密码，尝试后台静默重连（不自动触发微信二次认证）
+    const authJar = await this.#trySilentCas(stale, epoch, route);
+    if (authJar && epoch === this.#sessions.epoch && this.#sessions.jar(route) === stale) {
+      if (route === 'direct') return this.#commitRefreshed(route, authJar, fence);
+      const fresh = this.#sessions.newJar();
+      fresh.import(stale.serialize());
+      fresh.import(authJar.serialize());
+      const second = await this.#transport.request(fresh, route, 'GET', casLoginUrl(service), {
+        raw: true, headers: { Accept: 'text/html,*/*' },
+      });
+      if (epoch !== this.#sessions.epoch || this.#sessions.jar(route) !== stale) return false;
+      const secondFinal = new URL(second.url);
+      if (secondFinal.origin === IEDU_ORIGIN && second.status === 200 && !await looksLikeLogin(secondFinal, second.text())) {
+        return this.#commitRefreshed(route, fresh, fence);
       }
     }
     this.#expired.add(stale);
@@ -175,8 +283,8 @@ export class NetworkClient implements SchoolClient {
     }
     const current = this.#sessions.jar(route);
     if (!current.get('_WEU', routeUrl(entry, route))) {
-      await this.#transport.request(current, route, 'GET', PORTAL, {
-        site: 'jwxt', emapScope, stopAtCas: emapScope !== undefined, headers: { Referer: entry, Accept: 'text/html,*/*' },
+      await this.#request('GET', PORTAL, {
+        site: 'jwxt', emapScope, headers: { Referer: entry, Accept: 'text/html,*/*' },
       });
     }
   }
@@ -239,7 +347,12 @@ export class NetworkClient implements SchoolClient {
     const route = this.route;
     const jar = this.#sessions.jar(route);
     if (this.#sessions.state === 'none' && !this.#sessions.hasCas(jar)) return 'none';
-    const epoch = this.#sessions.epoch, fence = this.#sessions.fence('jwxt');
+    this.#vpnExpired.delete(jar);
+    this.#expired.delete(jar);
+    if (!this.#lastSilentFailAt || Date.now() - this.#lastSilentFailAt >= SILENT_FAIL_COOLDOWN_MS) {
+      this.#silentBlocked.delete(jar);
+    }
+    const epoch = this.#sessions.epoch, fence = this.#sessions.fence('jwxt'), seqBefore = this.#localRefreshSeq;
     try {
       const reply = await this.request('GET', emapIndex('wdkb'), { site: 'jwxt' });
       if (reply.status !== 200 || new URL(reply.url).origin !== IEDU_ORIGIN) {
@@ -247,10 +360,11 @@ export class NetworkClient implements SchoolClient {
       }
     } catch (error) {
       if (epoch !== this.#sessions.epoch || !(error instanceof SessionExpiredError)) throw error;
-      await this.#sessions.markExpired(route, fence);
+      await this.#sessions.markExpired(route, this.#localRefreshSeq !== seqBefore ? this.#sessions.fence('jwxt') : fence);
       return this.#sessions.state;
     }
-    if (epoch !== this.#sessions.epoch || !await this.#sessions.refreshed(route, this.#sessions.jar(route), fence)) {
+    const writeFence = this.#localRefreshSeq !== seqBefore ? this.#sessions.fence('jwxt') : fence;
+    if (epoch !== this.#sessions.epoch || !await this.#commitRefreshed(route, this.#sessions.jar(route), writeFence, false)) {
       throw new SessionExpiredError('jwxt', '会话已切换，请重新检查');
     }
     return this.#sessions.state;

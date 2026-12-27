@@ -52,6 +52,6 @@ export function looksLikeVpnLogin(url: URL, text: string): boolean {
   }
   if (!isVpnHost(url.hostname)) return false;
   const head = text.slice(0, 8000);
-  return /^\/login\/?$/.test(url.pathname) || head.includes('统一身份认证登录') ||
+  return /^\/(?:login|users\/sign_in|do-login|vpn\.html)(?:\/|$)/i.test(url.pathname) || head.includes('统一身份认证登录') ||
     (/统一身份认证|师生普通登录|管理员登录/.test(head.slice(0, 4000)) && /password/i.test(head));
 }

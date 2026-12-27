@@ -1,7 +1,7 @@
 import type { SuperJLU } from '../api.ts';
 import type { HostBridge } from '../host.ts';
 import type { Clock, Route } from '../internal.ts';
-import { anonymousGet } from './public-http.ts';
+import { anonymousGet, decodeBase64 } from './public-http.ts';
 
 const targets = [
   ['统一认证', 'https://cas.jlu.edu.cn/tpass/login'],
@@ -28,7 +28,12 @@ export function createNetworkModule({ host, setRoute, simulatorBase }: Context):
         const started = performance.now();
         try {
           const r = await anonymousGet(host, url, [], 6000, schoolHttps, simulatorBase);
-          return { name, ok: r.status >= 200 && r.status < 400, ms: Math.round(performance.now() - started), detail: `HTTP ${r.status}` };
+          const ms = Math.round(performance.now() - started);
+          if (name === 'WebVPN 门户' && (/\/vpn\.html(?:$|[?#])/i.test(r.url) ||
+              (r.body && /nic\.jlu\.edu\.cn\/info\/1016\/2037|校内vpn导航/i.test(new TextDecoder().decode(decodeBase64(r.body).subarray(0, 1024)))))) {
+            return { name, ok: false, ms, detail: '当前在校园网内，请用直连' };
+          }
+          return { name, ok: r.status >= 200 && r.status < 400, ms, detail: `HTTP ${r.status}` };
         } catch (cause) {
           const code = (cause as { code?: string } | null)?.code;
           const detail = code === 'timeout' ? '连接超时' : code === 'tls' ? 'HTTPS 连接失败' : '暂时无法连接';

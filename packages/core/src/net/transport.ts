@@ -88,9 +88,14 @@ function locationFor(location: string, logical: URL, routed: URL, wire: URL): UR
   if (routed.hostname !== logical.hostname && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(location)) {
     const relayed = canonicalUrl(target);
     if (relayed.hostname !== routed.hostname) return relayed;
-    if (!/^\/(?:login|logout|logoff)(?:\/|$)/i.test(target.pathname)) target = parseUrl(location, logical) ?? target;
+    if (!/^\/(?:login|logout|logoff|users\/sign_in|do-login|vpn\.html)(?:\/|$)/i.test(target.pathname)) target = parseUrl(location, logical) ?? target;
   }
   return canonicalUrl(target);
+}
+
+function proxiedVpnLogin(head: string): boolean {
+  return head.includes('统一身份认证登录') ||
+    (/vpn\.jlu\.edu\.cn\/(?:login|users\/sign_in|vpn\.html)|wengine-vpn|webvpn/i.test(head) && /login|sign_in|登录|location/i.test(head));
 }
 
 async function inspect(site: Site | undefined, initial: URL, final: URL, route: Route, response: Response, body: string, fallback: Awaited<ReturnType<typeof responseFallback>>): Promise<void> {
@@ -99,8 +104,10 @@ async function inspect(site: Site | undefined, initial: URL, final: URL, route: 
   let text: string | undefined;
   const head = () => text ??= responseHead(body, type, fallback);
   if (route === 'webvpn' && isProxiedHost(initial.hostname) &&
-      ((isVpnHost(final.hostname) && final.hostname !== initial.hostname) || (html && looksLikeVpnLogin(final, head())))) {
-    throw new NetworkError('need-vpn', '应用内 WebVPN 会话不可用，请在「更多 → 登录」选择「校外 WebVPN」重新连接；教务登录和本地数据已保留。');
+      ((isVpnHost(final.hostname) && final.hostname !== initial.hostname) ||
+        (html && (looksLikeVpnLogin(final, head()) || proxiedVpnLogin(head()))) ||
+        (response.status === 404 && html && /<title>404 Not Found<\/title>/i.test(head()) && /nginx/i.test(head())))) {
+    throw new NetworkError('need-vpn', '应用内 WebVPN 会话不可用，请在「连接与登录」切换通道或重新连接；教务登录和本地数据已保留。', response.status === 404 ? 404 : undefined);
   }
   if (site && site !== 'college' && (response.status === 401 ||
       (response.status !== 403 && html && (await looksLikeLogin(final, head()) || (site === 'vpn' && looksLikeVpnLogin(final, head())))))) {

@@ -11,6 +11,9 @@ export async function confirmVpn(transport: Pick<Transport, 'request'>, jar: Coo
   if (reply.status >= 400) throw new NetworkError('http', `学校 WebVPN 请求失败（HTTP ${reply.status}）`, reply.status);
   const final = new URL(reply.url);
   const text = reply.text();
+  if (/\/vpn\.html(?:$|[?#])/i.test(final.pathname) || /nic\.jlu\.edu\.cn\/info\/1016\/2037|校内vpn导航/i.test(text.slice(0, 2048))) {
+    throw new NetworkError('http', '当前位于校园网内，WebVPN 入口不可用，请切换校园网直连。', reply.status);
+  }
   if (await looksLikeLogin(final, text) || looksLikeVpnLogin(final, text)) {
     throw new SessionExpiredError('vpn', '学校 WebVPN 尚未确认登录，暂未切换同步通道。');
   }

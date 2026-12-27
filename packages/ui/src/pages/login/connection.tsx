@@ -67,9 +67,9 @@ function ConnectionPanel({ close }: { close(): void }) {
     if (checking || !st.account) return;
     setChecking(true);
     try {
-      const s = await ctx.app.auth.check();
-      if (s === 'ok') toast('教务会话有效，连接正常', { kind: 'ok' });
-      else toast('会话已失效，请点下方「重新登录」', { kind: 'error' });
+      const { recoverSession } = await import('../../app/smartRoute.ts');
+      const ok = await recoverSession({ throwOnError: true });
+      toast(ok ? '连接与会话已恢复正常' : '需要学校二次验证，请点上方「重新连接 / 登录」', { kind: ok ? 'ok' : 'error' });
     } catch (e) {
       toast(classify(e).text, { kind: 'error' });
     } finally {
@@ -102,7 +102,7 @@ function ConnectionPanel({ close }: { close(): void }) {
       <div class="conn-route-box">
         <span class="field-label t-footnote">连接通道</span>
         <Segmented label="连接通道" value={route} options={ROUTE_OPTS} onChange={v => void switchRoute(v)} />
-        <p class="note">校内连校园网用「校园网直连」；回家、流量或热点用「校外 WebVPN」。</p>
+        <p class="note">切网时自动适配校内直连 / 校外 WebVPN，息屏恢复时自动静默续期；仅学校要求微信二次认证时需手动验证。</p>
       </div>
 
       <ListGroup header="当前状态">
@@ -133,7 +133,7 @@ function ConnectionPanel({ close }: { close(): void }) {
               </Button>
             )}
             <Button variant="secondary" icon="check" loading={checking} disabled={!st.network.online} onClick={() => void verify()}>
-              验证会话
+              静默续期
             </Button>
             <Button variant="secondary" icon="globe" onClick={openDiag}>
               连接诊断

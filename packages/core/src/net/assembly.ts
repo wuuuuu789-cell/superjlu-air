@@ -59,7 +59,7 @@ export function createNetwork(host: Pick<HostBridge, 'http' | 'info' | 'image'>,
   let loading: Promise<NonNullable<typeof connection>> | undefined;
   const loadConnection = () => loading ??= Promise.all([import('./transport.ts'), import('./client.ts')]).then(([http, network]) => {
     const transport = new http.Transport(host, options);
-    return connection = { transport, client: new network.NetworkClient(transport, sessions) };
+    return connection = { transport, client: new network.NetworkClient(transport, sessions, () => sessions.username ? credentials.get(sessions.username) : undefined) };
   });
   const transport: Pick<Transport, 'request'> = {
     async request(...args) { return (await loadConnection()).transport.request(...args); },

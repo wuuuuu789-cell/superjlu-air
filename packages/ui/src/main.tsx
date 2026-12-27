@@ -13,7 +13,7 @@ import { bindApp, info, sel, state, viewport, startClock, setNowSource, ctx, onS
 import { startTheme, systemScheme } from './app/theme.ts';
 import { startKeys, runCommand } from './app/keys.ts';
 import { SYNC_TOAST } from './app/syncResult.ts';
-import { dismissKey } from './app/toast.ts';
+import { dismissKey, toast } from './app/toast.ts';
 import { back, nav, openDeepLink, currentHash, goTab } from './app/nav.ts';
 import { closeTop } from './app/overlay.ts';
 import { Shell } from './app/Shell.tsx';
@@ -37,33 +37,31 @@ function applyPlatform(i: AppInfo) {
   applySafe(i.safeArea);
 }
 
-const KEEPALIVE_MS = 15 * 60 * 1000;
-const ALERT_POLL_MS = 30 * 60 * 1000;
-let lastKeepaliveAt = Date.now();
-let lastAlertPollAt = Date.now();
-let keepalivePending = false;
+const KEEPALIVE_MS = 10 * 60 * 1000, RESUME_MS = 3 * 60 * 1000, EXPIRED_MS = 15_000, ALERT_POLL_MS = 30 * 60 * 1000;
+let lastKeepaliveAt = Date.now(), lastAlertPollAt = Date.now(), keepalivePending = false;
+let lastNetOnline: boolean | null = null, lastNetKind: string | null = null, pendingNetChange = false;
+let netTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** 前台节流保活与提醒巡检：距上次保活 ≥ 15 分钟且已登录、在线、不在「更多」页（遵守 ui-P7）时静默续期；若开启了成绩/关注通知提醒，每 30 分钟顺手静默拉取最新成绩与通知以触发系统推送。 */
-function maybeKeepalive() {
+/** 前台保活、切网智能适配与提醒巡检（遵守 ui-P7 不在「更多」页发请求）。 */
+function maybeKeepalive(fromResume = false, netChanged = false) {
   if (keepalivePending || document.visibilityState === 'hidden') return;
-  const nowMs = Date.now();
-  const needKeepalive = nowMs - lastKeepaliveAt >= KEEPALIVE_MS;
-  const st = state.peek();
-  if (!st || !st.account || st.demo || !st.network.online) return;
-  const wantGrades = !!st.prefs.gradeNotify;
-  const wantNotices = !!st.prefs.noticeNotify;
-  const needAlertPoll = (wantGrades || wantNotices) && nowMs - lastAlertPollAt >= ALERT_POLL_MS;
-  if (!needKeepalive && !needAlertPoll) return;
-  if (nav.value.tab === 'more') return;
-  if (st.login.step !== 'idle' || st.vpnLogin.step !== 'idle') return;
+  const nowMs = Date.now(), st = state.peek();
+  if (!st?.account || st.demo || !st.network.online || nav.value.tab === 'more' || st.login.step !== 'idle' || st.vpnLogin.step !== 'idle') return;
+  const expired = st.session.jwxt === 'expired' || (st.prefs.route === 'webvpn' && st.session.vpn === 'expired');
+  const net = netChanged || pendingNetChange, elapsed = nowMs - lastKeepaliveAt;
+  const needKeep = net || elapsed >= KEEPALIVE_MS || (fromResume && (elapsed >= RESUME_MS || (expired && elapsed >= EXPIRED_MS)));
+  const wantG = !!st.prefs.gradeNotify, wantN = !!st.prefs.noticeNotify;
+  const needAlert = (wantG || wantN) && nowMs - lastAlertPollAt >= ALERT_POLL_MS;
+  if (!needKeep && !needAlert) return;
   keepalivePending = true;
-  if (needKeepalive) lastKeepaliveAt = nowMs;
-  if (needAlertPoll) lastAlertPollAt = nowMs;
+  if (net) pendingNetChange = false;
+  if (needKeep) lastKeepaliveAt = nowMs;
+  if (needAlert) lastAlertPollAt = nowMs;
   void (async () => {
-    if (needKeepalive) await ctx.app.auth.check().catch(() => {});
-    if (needAlertPoll) {
-      if (wantGrades) await ctx.app.sync.module('grades').catch(() => {});
-      if (wantNotices) await ctx.app.notices.refresh().catch(() => {});
+    if (needKeep) await import('./app/smartRoute.ts').then(m => m.recoverSession({ netChanged: net })).catch(() => {});
+    if (needAlert) {
+      if (wantG) await ctx.app.sync.module('grades').catch(() => {});
+      if (wantN) await ctx.app.notices.refresh().catch(() => {});
     }
   })().finally(() => { keepalivePending = false; });
 }
@@ -75,7 +73,18 @@ function onHostEvent(host: HostBridge, e: HostEvent, tick: () => void) {
     case 'deepLink': openDeepLink(e.url); break;
     case 'command': void runCommand(e.name); break;
     case 'colorScheme': systemScheme.value = e.value; break;
-    case 'resume': tick(); void refreshInfo(host); maybeKeepalive(); break;
+    case 'network': {
+      const kind = e.kind ?? null;
+      const changed = (lastNetOnline === false && e.online) || (lastNetKind !== null && e.online && kind !== null && lastNetKind !== kind);
+      lastNetOnline = e.online;
+      if (kind !== null) lastNetKind = kind;
+      if (changed) {
+        if (document.visibilityState === 'hidden') pendingNetChange = true;
+        else { if (netTimer) clearTimeout(netTimer); netTimer = setTimeout(() => { netTimer = null; maybeKeepalive(false, true); }, 800); }
+      }
+      break;
+    }
+    case 'resume': tick(); void refreshInfo(host); maybeKeepalive(true); break;
     default: break;
   }
 }
@@ -146,8 +155,8 @@ async function boot() {
   startTheme();
   startKeys(i.platform === 'macos' || i.platform === 'ios' || (i.platform === 'web-dev' && /Mac/.test(navigator.platform)));
   host.on(e => onHostEvent(host, e, tick));
-  document.addEventListener('visibilitychange', maybeKeepalive);
-  setInterval(maybeKeepalive, KEEPALIVE_MS);
+  document.addEventListener('visibilitychange', () => maybeKeepalive(true));
+  setInterval(() => maybeKeepalive(), KEEPALIVE_MS);
   addEventListener('resize', () => { viewport.value = { w: innerWidth, h: innerHeight }; });
   viewport.value = { w: innerWidth, h: innerHeight };
 
@@ -169,10 +178,10 @@ async function boot() {
       else if (msg.type === 'sj-demo:test-notify') {
         const st = state.peek();
         if (msg.kind === 'grade') {
-          if (!st.prefs.gradeNotify) { void import('./app/toast.ts').then(m => m.toast('请先在「更多 → 外观与提醒」开启「新成绩公布提醒」')); return; }
+          if (!st.prefs.gradeNotify) { toast('请先开启「新成绩公布提醒」'); return; }
           void host.notify.show({ id: 'demo-grade-' + Date.now(), title: '新成绩公布：人工智能原理', body: '96 · 3 学分 · 绩点 4.0', threadId: 'grades', deepLink: 'superjlu://tab/grades' });
         } else if (msg.kind === 'notice') {
-          if (!st.prefs.noticeNotify) { void import('./app/toast.ts').then(m => m.toast('请先在「更多 → 外观与提醒」开启「关注校内通知提醒」')); return; }
+          if (!st.prefs.noticeNotify) { toast('请先开启「关注校内通知提醒」'); return; }
           void host.notify.show({ id: 'demo-notice-' + Date.now(), title: '关注通知：推免 / 奖学金', body: '关于开展 2026–2027 学年本科生国家奖学金评审工作的通知', threadId: 'notices', deepLink: 'superjlu://tab/notices' });
         }
       }

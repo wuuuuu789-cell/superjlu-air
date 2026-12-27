@@ -3,7 +3,6 @@ import type { Persist, Route } from '../internal.ts';
 import { isVpnHost } from '../vpn/route.ts';
 import type { Cookie } from '../net/cookies.ts';
 import { CookieJar } from '../net/cookies.ts';
-import { matchesSite } from './sites.ts';
 import { CAS_LOGIN } from '../net/sites.ts';
 
 type SavedJar = ReturnType<CookieJar['serialize']>;
@@ -148,34 +147,7 @@ export class Sessions {
     }, fence, 'vpn');
   }
 
-  async refreshed(route: Route, jar: CookieJar, fence?: string): Promise<boolean> {
-    if (!this.username) return true;
-    return this.#write(latest => {
-      const renewed = this.login(route, jar, latest.owner!, true, latest);
-      const part = renewed[route]!;
-      part.cookies = [...latest[route]?.cookies.filter(cookie => !matchesSite(cookie.domain, 'jwxt')) ?? [],
-        ...part.cookies.filter(cookie => matchesSite(cookie.domain, 'jwxt'))];
-      return { ...latest, cas: renewed.cas, [route]: part };
-    }, fence, 'jwxt');
-  }
-
-  async refreshedVpn(jar: CookieJar, fence?: string): Promise<boolean> {
-    if (!this.username) return true;
-    return this.#write(latest => {
-      if (!latest.owner) return latest;
-      const cookies = jar.serialize().cookies;
-      const vpnCookies = cookies.filter(isVpn);
-      if (!vpnCookies.length) return latest;
-      const casCookies = cookies.filter(isCas);
-      const siteChecks = { ...latest.siteChecks };
-      delete siteChecks.vpn;
-      if (casCookies.length) delete siteChecks.cas;
-      return {
-        ...latest,
-        siteChecks,
-        vpn: { username: latest.owner, cookies: vpnCookies, state: 'ok' },
-        cas: casCookies.length ? { username: latest.owner, cookies: casCookies, state: 'ok' } : latest.cas,
-      };
-    }, fence, 'vpn');
+  update(reduce: SessionReduction, fence?: string, site?: SessionSite): Promise<boolean> {
+    return this.username ? this.#write(reduce, fence, site) : Promise.resolve(true);
   }
 }
