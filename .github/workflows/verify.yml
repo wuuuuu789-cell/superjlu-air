@@ -1,0 +1,29 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SJ_CHROMIUM_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci
+      - name: Core typecheck / build / tests
+        run: npm run typecheck -w @superjlu/core && npm run build -w @superjlu/core && node --test packages/core/test/update/update.test.ts packages/core/test/bundle.test.ts
+      - name: UI typecheck / unit / build
+        run: npm run typecheck -w @superjlu/ui && npm run typecheck:real -w @superjlu/ui && npm run test:unit -w @superjlu/ui && npm run build -w @superjlu/ui

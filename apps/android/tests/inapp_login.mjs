@@ -1,6 +1,6 @@
 // 应用内登录验收：在模拟器/真机的 debug 包上，对着本机 packages/sim 走完整登录，
 // 全程盯着前台窗口，确认从未登录到进入首页没有离开过 App；再验证冷启动后登录态还在、
-// 登录失败与会话过期都在应用内处理。CI：.github/workflows/android-emulator.yml。
+// 登录失败与会话过期都在应用内处理。
 // 用法：node apps/android/tests/inapp_login.mjs <输出目录>（需要 adb 能看到一台设备，debug APK 已安装）
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawn } from 'node:child_process';

@@ -1,10 +1,18 @@
 gradle.beforeProject { project ->
     project.pluginManager.withPlugin('com.android.application') {
+        // versionCode = major*10000+minor*100+patch；预发布版与正式版同号（系统允许同号覆盖）
+        def releaseVersion = System.getenv('RELEASE_VERSION') ?: ''
+        def m = (releaseVersion =~ /^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.+-]*)?$/)
+        if (!m.matches()) throw new GradleException("RELEASE_VERSION 非法：${releaseVersion}")
+        int major = m.group(1) as int, minor = m.group(2) as int, patch = m.group(3) as int
+        if (minor > 99 || patch > 99 || major > 2000) throw new GradleException("版本号超出 versionCode 编码范围：${releaseVersion}")
+        int code = major * 10000 + minor * 100 + patch   // 2.2.1 -> 20201
+
         def components = project.extensions.getByName('androidComponents')
         components.onVariants(components.selector().all(), { variant ->
             variant.outputs.each { output ->
-                output.versionName.set(System.getenv('RELEASE_VERSION'))
-                output.versionCode.set(System.getenv('GITHUB_RUN_NUMBER').toInteger())
+                output.versionName.set(releaseVersion)
+                output.versionCode.set(code)
             }
         })
     }

@@ -26,7 +26,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+
   android-apk:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -70,14 +74,14 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
           echo "coexist=$COEXIST" >> "$GITHUB_OUTPUT"
-          echo "Resolved: version=$VERSION tag=$TAG publish=$PUBLISH coexist=$COEXIST run=$GITHUB_RUN_NUMBER"
+          echo "Resolved: version=$VERSION tag=$TAG publish=$PUBLISH coexist=$COEXIST"
 
       - name: Build Android Release APK
         working-directory: apps/android
         env:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          ARGS=(--no-daemon -I ../../scripts/release/android-version.gradle assembleRelease)
+          ARGS=(--no-daemon -I ../../scripts/release/android-version.gradle testReleaseUnitTest assembleRelease)
           if [[ "${{ steps.meta.outputs.coexist }}" == "true" ]]; then
             ARGS+=(-PappIdSuffix=.air)
           fi

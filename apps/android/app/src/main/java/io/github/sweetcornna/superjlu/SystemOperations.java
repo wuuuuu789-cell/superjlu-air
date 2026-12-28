@@ -9,8 +9,10 @@ import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.pm.Signature;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
@@ -34,6 +36,8 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -192,6 +196,7 @@ final class SystemOperations {
                 String id = UUID.randomUUID().toString();
                 staged = ExportProvider.stage(activity, id);
                 downloadApk(initial, loopback, staged);
+                verifyDownloadedApk(staged);
                 Uri uri = ExportProvider.uriFor(activity, id, "SuperJLU-Air-Update.apk", APK_MIME);
                 handedOff = true;
                 activity.main.post(() -> {
@@ -264,6 +269,40 @@ final class SystemOperations {
             }
         }
         throw new HostFailure("network", "下载重定向次数过多");
+    }
+
+    @SuppressWarnings("deprecation")
+    private void verifyDownloadedApk(File apk) throws HostFailure {
+        PackageManager pm = activity.getPackageManager();
+        String self = activity.getPackageName();
+        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : 0;
+        PackageInfo archive, current;
+        try {
+            archive = Build.VERSION.SDK_INT >= 33
+                    ? pm.getPackageArchiveInfo(apk.getPath(), PackageManager.PackageInfoFlags.of(flags))
+                    : pm.getPackageArchiveInfo(apk.getPath(), flags);
+            current = Build.VERSION.SDK_INT >= 33
+                    ? pm.getPackageInfo(self, PackageManager.PackageInfoFlags.of(flags))
+                    : pm.getPackageInfo(self, flags);
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new HostFailure("io", "无法读取当前应用信息，请改用浏览器下载");
+        }
+        if (archive == null) throw new HostFailure("io", "安装包已损坏，请重试或改用浏览器下载");
+        if (!self.equals(archive.packageName)) throw new HostFailure("denied", "安装包与当前应用不匹配");
+        long next = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
+        long now = Build.VERSION.SDK_INT >= 28 ? current.getLongVersionCode() : current.versionCode;
+        if (next < now) throw new HostFailure("denied", "安装包版本低于当前已安装版本");
+        if (Build.VERSION.SDK_INT >= 28 && !sameSigners(archive, current)) {
+            throw new HostFailure("denied", "安装包签名与当前应用不一致，请到发布页手动下载");
+        }
+    }
+
+    @android.annotation.TargetApi(28)
+    private static boolean sameSigners(PackageInfo a, PackageInfo b) {
+        if (a.signingInfo == null || b.signingInfo == null) return false;
+        Signature[] x = a.signingInfo.getApkContentsSigners(), y = b.signingInfo.getApkContentsSigners();
+        return x != null && y != null && x.length > 0
+                && new HashSet<>(Arrays.asList(x)).equals(new HashSet<>(Arrays.asList(y)));
     }
 
     void writeClipboard(String text, JSONObject opts) {
