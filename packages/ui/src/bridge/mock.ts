@@ -12,7 +12,7 @@ const SAFE: Partial<Record<Platform, AppInfo['safeArea']>> = {
 };
 const CAPS: Record<string, Capability[]> = {
   ios: ['widgets', 'notifications', 'schedule-notifications', 'file-save', 'file-pick', 'share', 'haptics', 'background-sync', 'biometric'],
-  android: ['widgets', 'notifications', 'schedule-notifications', 'file-save', 'file-pick', 'share', 'haptics', 'background-sync', 'browser-picker', 'predictive-back'],
+  android: ['widgets', 'notifications', 'schedule-notifications', 'file-save', 'file-pick', 'share', 'haptics', 'background-sync', 'browser-picker', 'predictive-back', 'app-install'],
   macos: ['widgets', 'menu-bar', 'notifications', 'schedule-notifications', 'file-save', 'file-pick', 'share', 'legacy-import'],
   windows: ['tray', 'notifications', 'schedule-notifications', 'file-save', 'file-pick', 'legacy-import'],
   linux: ['tray', 'notifications', 'schedule-notifications', 'file-save', 'file-pick', 'legacy-import'],
@@ -101,6 +101,7 @@ export function createMockHost(params: URLSearchParams = new URLSearchParams(loc
       },
     },
     open: { async url(u) { rec('open.url', u); if (/^superjlu:\/\/android-settings$/.test(u)) return; /* 应用内原生页（PROTOCOL.md §5.1）：只记录 */ if (!/^https?:/.test(u)) throw new HostCallError('denied', '只允许 http(s) 链接'); window.open(u, '_blank', 'noopener,noreferrer'); } },
+    update: { async install(u) { rec('update.install', u); return 'started'; } },
     file: {
       async save(f) {
         rec('file.save', f.name, f.mime);

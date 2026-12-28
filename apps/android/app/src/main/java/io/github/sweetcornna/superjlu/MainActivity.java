@@ -227,7 +227,7 @@ public final class MainActivity extends Activity {
 
     JSONObject info() {
         var capabilities = new JSONArray(java.util.Arrays.asList("widgets", "notifications", "schedule-notifications",
-                "file-save", "file-pick", "share", "haptics", "store-cas"));
+                "file-save", "file-pick", "share", "haptics", "store-cas", "app-install"));
         if (Build.VERSION.SDK_INT >= 33) capabilities.put("predictive-back");
         JSONObject info = WireJson.object("platform", "android", "osVersion", Build.VERSION.RELEASE,
                 "appVersion", BuildConfig.VERSION_NAME, "build", String.valueOf(BuildConfig.VERSION_CODE),

@@ -32,8 +32,9 @@ export const DIST = join(UI, 'dist');
 // 同日再加：系统级部件按平台分开（platform/ios、android、macos，各约 1–3 KB，只下载本平台那一份）、宿主原生标签栏 / 菜单 / 提醒框的接线，首屏 48.9 → 49.3、总计 144.4 → 148.9。
 // 总计 150 → 152：Android 的预测性返回与壁纸配色（platform/android，约 +0.7 KB，只有 Android 载入）。
 // 总计 152 → 153：Windows（Fluent）与 Linux（GNOME）各一份部件样式，约 +1 KB，同样只有本平台载入。
-// 液态玻璃底栏（物理弹簧水滴 + 跟手横滑）、顶部搜索与滚动渐透页头、自定义底栏偏好与首次引导：首屏 53 → 56.5 KB、总计 158 → 165 KB（真实核心启动目标 100 KB 不变）。
-export const BUDGET = { initial: 57 * 1024, total: 165 * 1024, startup: 100 * 1024, startupCeiling: 105 * 1024 };
+// 液态玻璃底栏（物理弹簧水滴 + 跟手横滑）、顶部搜索与滚动渐透页头、自定义底栏偏好与首次引导：首屏 53 → 56.5 KB、总计 158 → 165 KB；
+// 新增 Android 应用内直装更新与底栏版本角标：总计 165 → 166 KB（首屏 57 KB 与真实核心启动目标 100 KB 不变）。
+export const BUDGET = { initial: 57 * 1024, total: 166 * 1024, startup: 100 * 1024, startupCeiling: 105 * 1024 };
 
 const args = process.argv.slice(2);
 const flag = n => args.includes('--' + n);

@@ -143,6 +143,7 @@ final class HostProtocol {
             });
             case "image.decodeGray" -> run(app.files, reply, () -> SystemOperations.decodeGray(a.getString(0), a.optJSONObject(1)));
             case "open.url" -> { system.open(a.getString(0)); reply.success(null); }
+            case "update.install" -> system.installUpdate(a.getString(0), reply);
             case "file.save" -> {
                 JSONObject data = a.getJSONObject(0);
                 app.files.execute(() -> {

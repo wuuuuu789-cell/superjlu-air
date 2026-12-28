@@ -228,7 +228,7 @@ test('旧版自动迁移结果（核心 v1.2 legacyLoginNeedsConfirmation）：�
   await clean(diag, ctx);
 });
 
-test('R1：检查更新发现新版本 → 前往 Atlas 发布页；失败只提示；iOS 不显示检查更新', async () => {
+test('R1：检查更新发现新版本 → 桌面前往发布页 / Android 应用内直装；失败只提示；iOS 不显示检查更新', async () => {
   const { page, ctx, diag } = await open(browser, srv.url, { platform: 'windows' });
   await more(page);
   await faults(page, { update: 'fail' });
@@ -236,13 +236,21 @@ test('R1：检查更新发现新版本 → 前往 Atlas 发布页；失败只提
   await page.locator('.toast', { hasText: '暂时无法检查新版本' }).waitFor();
   await faults(page, { update: 'available' });
   await page.getByRole('button', { name: /检查更新/ }).click();
-  await page.locator('.banner', { hasText: '发现新版本 1.2.0' }).waitFor();
+  await page.locator('.banner', { hasText: '发现新版本 2.2.0' }).waitFor();
   await page.locator('.banner button', { hasText: '前往下载' }).click();
   await page.getByRole('button', { name: /发布页/ }).click();
   await page.waitForFunction(() => window.__mockHost.calls.filter(c => c.op === 'open.url').length === 2);
   const urls = (await calls(page, 'open.url')).map(a => a[0]);
-  assert.ok(urls.every(u => u.startsWith('https://github.com/sweetcornna/SuperJLU-atlas/releases')), urls.join(' '));
+  assert.ok(urls.every(u => u.startsWith('https://github.com/wuuuuu789-cell/superjlu-air/releases')), urls.join(' '));
   await clean(diag, ctx);
+  const a = await open(browser, srv.url, { platform: 'android' }, VIEW.pixel);
+  await more(a.page);
+  await faults(a.page, { update: 'available' });
+  await a.page.getByRole('button', { name: /检查更新/ }).click();
+  await a.page.locator('.banner button', { hasText: '立即更新' }).click();
+  await a.page.waitForFunction(() => window.__mockHost.calls.some(c => c.op === 'update.install'));
+  assert.equal((await calls(a.page, 'update.install'))[0][0], 'https://github.com/wuuuuu789-cell/superjlu-air/releases/download/v2.2.0/SuperJLU-Air-Android.apk');
+  await clean(a.diag, a.ctx);
   const i = await open(browser, srv.url, { platform: 'ios' }, VIEW.iphone);
   await more(i.page);
   assert.equal(await i.page.getByRole('button', { name: /检查更新/ }).count(), 0);

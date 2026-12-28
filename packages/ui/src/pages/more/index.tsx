@@ -23,6 +23,7 @@ import { accountLine, legacyNote, reminderCoverage, b64ToUtf8, fileName, importS
 adoptCss('pages-b', sharedCss as string);
 adoptCss('more', css as string);
 
+export const AIR_REPO = 'https://github.com/wuuuuu789-cell/superjlu-air';
 export const ATLAS_REPO = 'https://github.com/sweetcornna/SuperJLU-atlas';
 export const ORIGINAL_REPO = 'https://github.com/Runa-Asahi/SuperJLU';
 const fail = (e: unknown) => { toast(classify(e).text, { kind: 'error' }); };
@@ -312,25 +313,39 @@ function ImportForm({ close }: { close(): void }) {
 function UpdateGroup() {
   const st = state.value, i = info.value;
   const [checking, setChecking] = useState(false);
+  const [installing, setInstalling] = useState(false);
   if (i.platform === 'ios' || i.platform === 'wechat') return null; // App Store / 小程序由平台负责更新
   const off = st.prefs.updateChannel === 'off';
+  const canInstall = !!(st.update?.apkUrl && hasCap('app-install') && ctx.host.update?.install);
   async function check() {
     setChecking(true);
     try { const u = await ctx.app.update.check(); if (!u) toast('已是最新版本', { kind: 'ok' }); }
     catch (e) { toast('暂时无法检查新版本：' + classify(e).text, { kind: 'error' }); }
     finally { setChecking(false); }
   }
+  async function install() {
+    const apk = st.update?.apkUrl;
+    if (!apk || installing || !ctx.host.update?.install) return;
+    setInstalling(true);
+    toast('正在下载安装包…', { key: 'app-update' });
+    try {
+      const r = await ctx.host.update.install(apk);
+      toast(r === 'permission' ? '请允许安装未知应用，授权后返回再点一次' : '已下载，请在系统窗口确认覆盖安装', { key: 'app-update', kind: r === 'permission' ? 'info' : 'ok' });
+    } catch (e) {
+      toast('直装失败：' + classify(e).text + '，可点下方发布页改用浏览器下载', { key: 'app-update', kind: 'error' });
+    } finally { setInstalling(false); }
+  }
   return (
     <ListGroup header="更新">
       {st.update && !off && (
-        <div class="row-pad"><Banner kind="info" title={'发现新版本 ' + st.update.latest} action={{ label: '前往下载', run: () => void openUrl(st.update!.url) }}>{st.update.notes || '前往发布页查看更新内容。'}</Banner></div>
+        <div class="row-pad"><Banner kind="info" title={'发现新版本 ' + st.update.latest} action={canInstall ? { label: installing ? '正在下载…' : '立即更新', run: () => void install() } : { label: '前往下载', run: () => void openUrl(st.update!.url) }}>{st.update.notes || '点击更新或前往发布页下载。'}</Banner></div>
       )}
       <div class="more-row-switch">
         <label class="t-body" for="more-update">自动检查新版本</label>
         <Switch id="more-update" label="自动检查新版本" checked={!off} onChange={v => void setPref('updateChannel', v ? 'stable' : 'off')} />
       </div>
       <ListRow icon="sync" title="检查更新" value={checking ? <Spinner size={18} label="正在检查" /> : off ? '已关闭' : '当前 ' + (i.appVersion || '开发版')} disabled={off || checking} onClick={check} />
-      <ListRow icon="external" title="发布页" onClick={() => void openUrl(ATLAS_REPO + '/releases')} />
+      <ListRow icon="external" title="发布页" onClick={() => void openUrl(AIR_REPO + '/releases')} />
     </ListGroup>
   );
 }
@@ -583,8 +598,9 @@ function AboutPage(_: PageProps) {
       </ListGroup>
       <ListGroup header="项目">
         <ListRow icon="user" title="原作者 Runa-Asahi" subtitle="SuperJLU 原项目" trailing={<Icon name="external" size="sm" />} onClick={() => void openUrl(ORIGINAL_REPO)} />
-        <ListRow icon="link" title="SuperJLU Atlas" subtitle="源码与发布页" trailing={<Icon name="external" size="sm" />} onClick={() => void openUrl(ATLAS_REPO)} />
-        <ListRow icon="help" title="问题反馈" subtitle="GitHub Issues" trailing={<Icon name="external" size="sm" />} onClick={() => void openUrl(ATLAS_REPO + '/issues')} />
+        <ListRow icon="link" title="SuperJLU Atlas" subtitle="上游 MIT 重写项目" trailing={<Icon name="external" size="sm" />} onClick={() => void openUrl(ATLAS_REPO)} />
+        <ListRow icon="link" title="SuperJLU Air" subtitle="本改版源码与发布页" trailing={<Icon name="external" size="sm" />} onClick={() => void openUrl(AIR_REPO)} />
+        <ListRow icon="help" title="问题反馈" subtitle="GitHub Issues" trailing={<Icon name="external" size="sm" />} onClick={() => void openUrl(AIR_REPO + '/issues')} />
       </ListGroup>
       <ListGroup header="特别鸣谢">
         <ListRow title="Aohpup" subtitle="成绩加权分析、模板与导入" trailing={<Icon name="external" size="sm" />} onClick={() => void openUrl('https://github.com/Aohpup')} />
@@ -619,7 +635,7 @@ function PrivacyPage(_: PageProps) {
         <li>演示模式使用内置示例数据，不访问任何网络。</li>
       </ul>
       <h2>联系</h2>
-      <p>问题与反馈：<Button variant="plain" size="sm" iconEnd="external" onClick={() => void openUrl(ATLAS_REPO + '/issues')}>GitHub Issues</Button></p>
+      <p>问题与反馈：<Button variant="plain" size="sm" iconEnd="external" onClick={() => void openUrl(AIR_REPO + '/issues')}>GitHub Issues</Button></p>
     </div>
   );
 }

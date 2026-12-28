@@ -25,4 +25,19 @@ public class HostAllowlistTest {
             assertThrows(HostFailure.class, () -> HostAllowlist.requestUrl(url, 8000));
         }
     }
+
+    @Test public void validatesInAppUpdateUrls() throws Exception {
+        assertNotNull(SystemOperations.validatedUpdateUrl(
+                "https://github.com/wuuuuu789-cell/superjlu-air/releases/download/v2.2.0/SuperJLU-Air-Android.apk", 0, true));
+        assertNotNull(SystemOperations.validatedUpdateUrl(
+                "https://release-assets.githubusercontent.com/github-production-release-asset/123/app.apk", 0, false));
+        for (String bad : new String[]{
+                "http://github.com/wuuuuu789-cell/superjlu-air/releases/download/v2.2.0/SuperJLU-Air-Android.apk",
+                "https://github.com/other/repo/releases/download/v2.2.0/SuperJLU-Air-Android.apk",
+                "https://github.com/wuuuuu789-cell/superjlu-air/releases/download/v2.2.0/readme.txt",
+                "https://evil.example/SuperJLU-Air-Android.apk"}) {
+            assertEquals("denied", assertThrows(HostFailure.class,
+                    () -> SystemOperations.validatedUpdateUrl(bad, 0, true)).code);
+        }
+    }
 }

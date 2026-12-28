@@ -224,7 +224,7 @@ export function Shell() {
   const toItem = (id: TabId): NavItem => {
     const t = TABS.find(x => x.id === id)!;
     const i = SHORTCUT_ORDER.indexOf(id);
-    return { id, label: t.label, icon: t.icon, ...(i >= 0 ? { shortcut: mod + (i + 1) } : {}), ...(id === 'notices' ? { badge: st.notices.some(x => !x.read && x.matched.length > 0), badgeLabel: '有新通知' } : {}) };
+    return { id, label: t.label, icon: t.icon, ...(i >= 0 ? { shortcut: mod + (i + 1) } : {}), ...(id === 'notices' ? { badge: st.notices.some(x => !x.read && x.matched.length > 0), badgeLabel: '有新通知' } : id === 'more' ? { badge: !!(st.update && st.prefs.updateChannel !== 'off'), badgeLabel: '有新版本' } : {}) };
   };
   const mobileTabs = dockTabs.value.map(toItem);
   // 移动端未固定到底栏的模块挂在「更多」下：当前 tab 不在底栏时高亮「更多」

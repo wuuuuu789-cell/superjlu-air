@@ -15,17 +15,35 @@ import java.io.IOException;
 import java.util.UUID;
 
 public final class ExportProvider extends ContentProvider {
-    static Uri prepare(Context context, String name, String mime, byte[] data) throws IOException {
-        String id = UUID.randomUUID().toString();
-        File target = new File(context.getCacheDir(), "exports/" + id);
-        if (!target.getParentFile().isDirectory() && !target.getParentFile().mkdirs()) {
+    private static final long MAX_CACHE_AGE_MS = 2L * 60 * 60 * 1000;
+
+    static File stage(Context context, String id) throws IOException {
+        File dir = new File(context.getCacheDir(), "exports");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
             throw new IOException("无法创建分享目录");
         }
+        long cutoff = System.currentTimeMillis() - MAX_CACHE_AGE_MS;
+        File[] existing = dir.listFiles();
+        if (existing != null) {
+            for (File old : existing) {
+                if (old.isFile() && old.lastModified() < cutoff) old.delete();
+            }
+        }
+        return new File(dir, id);
+    }
+
+    static Uri uriFor(Context context, String id, String name, String mime) {
+        return new Uri.Builder().scheme("content").authority(context.getPackageName() + ".exports")
+                .appendPath(id).appendPath(name).appendQueryParameter("type", mime).build();
+    }
+
+    static Uri prepare(Context context, String name, String mime, byte[] data) throws IOException {
+        String id = UUID.randomUUID().toString();
+        File target = stage(context, id);
         try (var output = new java.io.FileOutputStream(target)) {
             output.write(data);
         }
-        return new Uri.Builder().scheme("content").authority(context.getPackageName() + ".exports")
-                .appendPath(id).appendPath(name).appendQueryParameter("type", mime).build();
+        return uriFor(context, id, name, mime);
     }
 
     private File file(Uri uri) throws FileNotFoundException {

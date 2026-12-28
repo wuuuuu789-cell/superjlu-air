@@ -256,7 +256,7 @@ export function createPagesB(c: Ctx) {
       const f = await faults();
       await wait();
       if (f.update === 'fail') throw netErr('http', '暂时无法检查新版本', 503);
-      const u = f.update === 'available' ? { latest: '1.2.0', url: 'https://github.com/sweetcornna/SuperJLU-atlas/releases/tag/v1.2.0', notes: '修复若干问题，空教室查询更快。' } : null;
+      const u = f.update === 'available' ? { latest: '2.2.0', url: 'https://github.com/wuuuuu789-cell/superjlu-air/releases/tag/v2.2.0', apkUrl: 'https://github.com/wuuuuu789-cell/superjlu-air/releases/download/v2.2.0/SuperJLU-Air-Android.apk', notes: '修复若干问题，空教室查询更快。' } : null;
       set({ update: u });
       return u;
     },

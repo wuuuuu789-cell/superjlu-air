@@ -3,9 +3,11 @@ import type { HostBridge } from '../host.ts';
 import { NetworkError, ParseError } from '../internal.ts';
 import { anonymousGet, decodeBase64, redirects } from '../network/public-http.ts';
 
-const repo = 'sweetcornna/SuperJLU-atlas';
+const repo = 'wuuuuu789-cell/superjlu-air';
 const api = `https://api.github.com/repos/${repo}/releases/latest`;
 const releases = `https://github.com/${repo}/releases/`;
+const downloadPrefix = releases + 'download/';
+const defaultApk = 'SuperJLU-Air-Android.apk';
 const number = /^(0|[1-9]\d*)$/;
 const semver = /^[vV]?(0|[1-9]\d*)(?:\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?)?(?:-([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*))?(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?$/;
 
@@ -38,15 +40,31 @@ export function compareVersions(candidate: string, current: string): number | nu
   return cmp(a.pre.length, b.pre.length);
 }
 
+function pickApkUrl(assets: unknown): string | undefined {
+  if (!Array.isArray(assets)) return undefined;
+  let fallback: string | undefined;
+  for (const item of assets) {
+    if (!item || typeof item !== 'object') continue;
+    const a = item as { name?: unknown; browser_download_url?: unknown };
+    if (typeof a.name !== 'string' || !a.name.toLowerCase().endsWith('.apk')) continue;
+    if (typeof a.browser_download_url !== 'string' || !a.browser_download_url.startsWith(downloadPrefix)) continue;
+    if (a.name === defaultApk || /superjlu-air/i.test(a.name)) return a.browser_download_url;
+    fallback ??= a.browser_download_url;
+  }
+  return fallback;
+}
+
 export function summarizeRelease(raw: unknown, current: string): AppState['update'] {
   if (!raw || typeof raw !== 'object') return null;
-  const release = raw as { tag_name?: unknown; html_url?: unknown; body?: unknown; draft?: boolean; prerelease?: boolean };
+  const release = raw as { tag_name?: unknown; html_url?: unknown; body?: unknown; draft?: boolean; prerelease?: boolean; assets?: unknown; apk_url?: unknown };
   if (release.draft || release.prerelease || typeof release.tag_name !== 'string') return null;
   const tag = release.tag_name.trim();
   if (compareVersions(tag, current) !== 1) return null;
   const expected = releases + 'tag/' + encodeURIComponent(tag);
   const url = release.html_url === expected ? release.html_url : expected;
-  return { latest: tag.replace(/^[vV]/, ''), url, notes: typeof release.body === 'string' ? release.body : '' };
+  const direct = typeof release.apk_url === 'string' && release.apk_url.startsWith(downloadPrefix) && release.apk_url.toLowerCase().endsWith('.apk') ? release.apk_url : undefined;
+  const apkUrl = pickApkUrl(release.assets) ?? direct;
+  return { latest: tag.replace(/^[vV]/, ''), url, notes: typeof release.body === 'string' ? release.body : '', ...(apkUrl ? { apkUrl } : {}) };
 }
 
 export function createUpdateModule(ctx: { host: HostBridge; channel?: () => 'stable' | 'off' }): SuperJLU['update'] {
@@ -56,7 +74,7 @@ export function createUpdateModule(ctx: { host: HostBridge; channel?: () => 'sta
       const info = await ctx.host.info();
       if (info.platform === 'ios') return null;
       if (!parse(info.appVersion)) throw new ParseError('update', '无法识别当前应用版本');
-      const agent: [string, string] = ['User-Agent', `SuperJLU-Atlas/${info.appVersion}`];
+      const agent: [string, string] = ['User-Agent', `SuperJLU-Air/${info.appVersion}`];
       const r = await anonymousGet(ctx.host, api, [['Accept', 'application/vnd.github+json'], agent], 6000).catch(() => null);
       if (r?.status === 404) return null;
       if (r?.status !== 200) {
@@ -66,7 +84,7 @@ export function createUpdateModule(ctx: { host: HostBridge; channel?: () => 'sta
           const target = new URL(location, releases);
           if (target.href === releases || target.href === releases.slice(0, -1)) return null;
           const tag = target.href.startsWith(releases + 'tag/') ? target.href.slice((releases + 'tag/').length) : '';
-          if (parse(tag)) return summarizeRelease({ tag_name: tag }, info.appVersion);
+          if (parse(tag)) return summarizeRelease({ tag_name: tag, apk_url: downloadPrefix + encodeURIComponent(tag) + '/' + defaultApk }, info.appVersion);
         }
         throw new NetworkError('http', '暂时无法检查新版本', page.status);
       }

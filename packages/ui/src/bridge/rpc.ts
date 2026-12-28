@@ -59,7 +59,7 @@ export function isHostEvent(e: unknown): e is HostEvent {
 /** 默认超时：http 由请求自带 timeoutMs + 5 s；需要用户操作的（保存/选文件/通知权限）不设超时；其余 30 s。 */
 export function timeoutFor(op: string, args: unknown[]): number {
   if (op === 'http.request') { const t = (args[0] as { timeoutMs?: number } | undefined)?.timeoutMs; return (typeof t === 'number' && t > 0 ? t : 30_000) + 5_000; }
-  if (op === 'file.save' || op === 'file.pick' || op === 'notify.permission' || op === 'legacy.read' || op === 'ui.menu' || op === 'ui.confirm') return 0;
+  if (op === 'file.save' || op === 'file.pick' || op === 'notify.permission' || op === 'legacy.read' || op === 'ui.menu' || op === 'ui.confirm' || op === 'update.install') return 0;
   return 30_000;
 }
 
@@ -137,6 +137,7 @@ export function createRpcHost(transport: Transport, opts: { setTimeout?: typeof 
     legacy: { list: c('legacy.list') as () => Promise<string[]>, read: c('legacy.read') as (p: string) => Promise<string | null> },
     image: { decodeGray: c('image.decodeGray') as HostBridge['image']['decodeGray'] },
     open: { url: c('open.url') as HostBridge['open']['url'] },
+    update: { install: c('update.install') as NonNullable<HostBridge['update']>['install'] },
     file: { save: c('file.save') as HostBridge['file']['save'], pick: c('file.pick') as NonNullable<HostBridge['file']['pick']> },
     clipboard: { write: c('clipboard.write') as HostBridge['clipboard']['write'], read: c('clipboard.read') as () => Promise<string>, clear: c('clipboard.clear') as () => Promise<void> },
     notify: { permission: c('notify.permission') as HostBridge['notify']['permission'], schedule: c('notify.schedule') as HostBridge['notify']['schedule'], show: c('notify.show') as HostBridge['notify']['show'] },

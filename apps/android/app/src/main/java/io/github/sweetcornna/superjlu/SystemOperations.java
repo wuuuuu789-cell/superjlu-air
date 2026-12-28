@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.os.PersistableBundle;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.webkit.MimeTypeMap;
 import android.widget.Toast;
@@ -29,9 +30,13 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.URI;
+import java.net.URL;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 final class SystemOperations {
     private static final int FILE_PICK = 41, FILE_SAVE = 42;
@@ -43,6 +48,11 @@ final class SystemOperations {
     private final Runnable clipExpiration = this::expireClipboard;
     private FileAction file;
     private RecoveredPick recoveredPick;
+    private final AtomicBoolean updating = new AtomicBoolean();
+    private static final String UPDATE_PATH_PREFIX = "/wuuuuu789-cell/superjlu-air/releases/download/";
+    private static final String APK_MIME = "application/vnd.android.package-archive";
+    private static final int MAX_UPDATE_BYTES = 32 * 1024 * 1024;
+    private static final int MAX_UPDATE_REDIRECTS = 5;
 
     private record FileAction(int code, HostProtocol.Reply reply, File payload, String selection, int limit) {}
     private record RecoveredPick(Uri uri, String selection, String name) {}
@@ -140,6 +150,120 @@ final class SystemOperations {
 
     private static ComponentName component(ResolveInfo item) {
         return new ComponentName(item.activityInfo.packageName, item.activityInfo.name);
+    }
+
+    static URL validatedUpdateUrl(String rawUrl, int loopbackPort, boolean initial) throws HostFailure {
+        URL url = HostAllowlist.requestUrl(rawUrl, loopbackPort);
+        boolean localDebug = BuildConfig.DEBUG && loopbackPort != 0;
+        if (!localDebug) {
+            if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                throw new HostFailure("denied", "安装包下载地址必须使用 HTTPS");
+            }
+            if (initial) {
+                String host = url.getHost().toLowerCase(Locale.ROOT);
+                String path = url.getPath();
+                if (!"github.com".equals(host) || path == null
+                        || !path.startsWith(UPDATE_PATH_PREFIX)
+                        || !path.toLowerCase(Locale.ROOT).endsWith(".apk")) {
+                    throw new HostFailure("denied", "安装包地址不在允许的发布仓库内");
+                }
+            }
+        }
+        return url;
+    }
+
+    void installUpdate(String rawUrl, HostProtocol.Reply reply) throws HostFailure {
+        int loopback = activity.loopbackPort();
+        URL initial = validatedUpdateUrl(rawUrl, loopback, true);
+        if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+            var permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + activity.getPackageName()));
+            activity.startActivity(permIntent);
+            reply.success("permission");
+            return;
+        }
+        if (!updating.compareAndSet(false, true)) {
+            throw new HostFailure("denied", "正在下载更新，请稍候");
+        }
+        activity.app.network.execute(() -> {
+            File staged = null;
+            boolean handedOff = false;
+            try {
+                String id = UUID.randomUUID().toString();
+                staged = ExportProvider.stage(activity, id);
+                downloadApk(initial, loopback, staged);
+                Uri uri = ExportProvider.uriFor(activity, id, "SuperJLU-Air-Update.apk", APK_MIME);
+                handedOff = true;
+                activity.main.post(() -> {
+                    try {
+                        var install = new Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(uri, APK_MIME)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        activity.startActivity(install);
+                        reply.success("started");
+                    } catch (Exception error) {
+                        reply.error(error);
+                    }
+                });
+            } catch (Exception error) {
+                if (staged != null && !handedOff) staged.delete();
+                reply.error(error instanceof HostFailure ? error : new HostFailure("network", "下载安装包失败，请检查网络或改用浏览器下载"));
+            } finally {
+                updating.set(false);
+            }
+        });
+    }
+
+    private static void downloadApk(URL initial, int loopbackPort, File target) throws Exception {
+        URL current = initial;
+        long deadline = SystemClock.elapsedRealtime() + 60_000L;
+        for (int hops = 0; hops <= MAX_UPDATE_REDIRECTS; hops++) {
+            long left = deadline - SystemClock.elapsedRealtime();
+            if (left <= 0) throw new HostFailure("timeout", "下载超时，请重试或改用浏览器下载");
+            var conn = (HttpURLConnection) (BuildConfig.DEBUG && loopbackPort != 0
+                    ? current.openConnection(java.net.Proxy.NO_PROXY) : current.openConnection());
+            try {
+                conn.setInstanceFollowRedirects(false);
+                conn.setUseCaches(false);
+                conn.setConnectTimeout((int) Math.min(15_000L, left));
+                conn.setReadTimeout((int) Math.min(30_000L, left));
+                conn.setRequestProperty("User-Agent", "SuperJLU-Air/" + BuildConfig.VERSION_NAME);
+                conn.setRequestProperty("Accept", "application/octet-stream, */*");
+                int status = conn.getResponseCode();
+                if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+                    String location = conn.getHeaderField("Location");
+                    if (location == null || location.isEmpty()) throw new HostFailure("network", "下载跳转地址缺失");
+                    current = validatedUpdateUrl(new URL(current, location).toString(), loopbackPort, false);
+                    continue;
+                }
+                if (status != 200) throw new HostFailure("network", "下载返回状态码 " + status);
+                long total = 0;
+                byte[] header = new byte[4];
+                int headerRead = 0;
+                try (InputStream in = conn.getInputStream(); var out = new FileOutputStream(target)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        if (SystemClock.elapsedRealtime() >= deadline) throw new HostFailure("timeout", "下载超时，请重试或改用浏览器下载");
+                        if (headerRead < 4) {
+                            int copy = Math.min(4 - headerRead, n);
+                            System.arraycopy(buf, 0, header, headerRead, copy);
+                            headerRead += copy;
+                        }
+                        total += n;
+                        if (total > MAX_UPDATE_BYTES) throw new HostFailure("io", "安装包体积异常");
+                        out.write(buf, 0, n);
+                    }
+                }
+                if (headerRead < 4 || header[0] != 0x50 || header[1] != 0x4B || header[2] != 0x03 || header[3] != 0x04) {
+                    throw new HostFailure("io", "下载到的文件不是有效 APK 安装包");
+                }
+                return;
+            } finally {
+                conn.disconnect();
+            }
+        }
+        throw new HostFailure("network", "下载重定向次数过多");
     }
 
     void writeClipboard(String text, JSONObject opts) {

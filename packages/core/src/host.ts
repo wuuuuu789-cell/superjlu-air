@@ -42,6 +42,7 @@ export type Capability = 'widgets' | 'tray' | 'notifications' | 'schedule-notifi
   // v1.5：系统标签栏（ui.setTabBar）；系统菜单与提醒框（ui.menu / ui.confirm）；macOS 隐藏标题栏 + 侧栏系统材质（页面侧栏透明，ui.dragWindow 可用）
   | 'native-tabbar' | 'native-menu' | 'native-sidebar'
   | 'predictive-back'                  // v1.6：返回手势可预览（ui.setBack + backProgress）
+  | 'app-install'                      // Android 应用内下载 APK 并拉起系统安装器覆盖更新
   | 'store-cas';                       // v1.3：实现了 store.getVersioned / compareAndSet（多进程一致性）
 
 export interface NotificationSpec {
@@ -104,6 +105,7 @@ export interface HostBridge {
   // v1.1：opts.mask='rgb-lt-50' 时三个原始颜色通道都 < 50 的像素输出 0、其余 255（与 v1 验证码掩码一致）；缺省输出灰度
   image: { decodeGray(jpegOrPng: string, opts?: { mask?: 'rgb-lt-50' }): Promise<{ width: number; height: number; pixels: string /* base64 8-bit, row-major */ }> };
   open: { url(url: string, opts?: { preferInApp?: boolean }): Promise<void> };
+  update?: { install(url: string): Promise<'started' | 'permission'> };
   file: {
     save(f: { name: string; mime: string; data: string }): Promise<'saved' | 'shared' | 'cancelled'>;
     pick?(opts: { accept: string[]; maxBytes: number }): Promise<{ name: string; data: string } | null>;

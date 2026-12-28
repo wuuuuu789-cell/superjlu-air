@@ -11,18 +11,25 @@ test('F-7：发布接口 200 HTML 映射为中文解析错误', async () => {
     error instanceof ParseError && error.where === 'update' && /更新.*不是 JSON/.test(error.message));
 });
 
-test('R1：安卓版只请求 Atlas 的公开正式发布', async () => {
-  const repo = 'sweetcornna/SuperJLU-atlas';
-  const url = 'https://github.com/' + repo + '/releases/tag/v2.0.0';
+test('R1：安卓版只请求 SuperJLU Air 的公开正式发布并提取可信 APK 地址', async () => {
+  const repo = 'wuuuuu789-cell/superjlu-air';
+  const url = 'https://github.com/' + repo + '/releases/tag/v2.2.0';
+  const apkUrl = 'https://github.com/' + repo + '/releases/download/v2.2.0/SuperJLU-Air-Android.apk';
   const host = fakeHost(async req => {
     assert.equal(req.method, 'GET');
     assert.equal(req.url, `https://api.github.com/repos/${repo}/releases/latest`);
     assert.ok(req.headers.every(([name]) => !/cookie|authorization/i.test(name)));
     return { status: 200, url: req.url, headers: [],
-      body: Buffer.from(JSON.stringify({ tag_name: 'v2.0.0', html_url: url, body: '发行说明' })).toString('base64') };
+      body: Buffer.from(JSON.stringify({
+        tag_name: 'v2.2.0', html_url: url, body: '发行说明',
+        assets: [
+          { name: 'evil.apk', browser_download_url: 'https://evil.example/evil.apk' },
+          { name: 'SuperJLU-Air-Android.apk', browser_download_url: apkUrl },
+        ],
+      })).toString('base64') };
   });
-  host.info = async () => ({ platform: 'android', appVersion: '1.3.4' }) as Awaited<ReturnType<typeof host.info>>;
-  assert.deepEqual(await createUpdateModule({ host }).check(), { latest: '2.0.0', url, notes: '发行说明' });
+  host.info = async () => ({ platform: 'android', appVersion: '2.1.1' }) as Awaited<ReturnType<typeof host.info>>;
+  assert.deepEqual(await createUpdateModule({ host }).check(), { latest: '2.2.0', url, notes: '发行说明', apkUrl });
 });
 
 test('core-B53：SemVer 预发布、构建元数据和任意长度数字', () => {
@@ -34,9 +41,9 @@ test('core-B53：SemVer 预发布、构建元数据和任意长度数字', () =>
   assert.equal(compareVersions('1.2.3garbage', '1.2.3'), null);
 });
 
-test('REV2-2 Linux update checks send the Atlas User-Agent with the running version', async () => {
+test('REV2-2 Linux update checks send the Air User-Agent with the running version', async () => {
   const host = fakeHost(async req => {
-    assert.equal(req.headers.find(([name]) => name.toLowerCase() === 'user-agent')?.[1], 'SuperJLU-Atlas/2.0');
+    assert.equal(req.headers.find(([name]) => name.toLowerCase() === 'user-agent')?.[1], 'SuperJLU-Air/2.0');
     return { status: 404, url: req.url, headers: [], body: '' };
   });
   host.info = async () => ({ platform: 'linux', appVersion: '2.0' }) as Awaited<ReturnType<typeof host.info>>;
@@ -56,13 +63,14 @@ test('REV2-15 shorter versions keep precedence and malformed release versions re
 });
 
 test('R3-27：API 限流后用官方 Releases 页面重定向读取版本', async () => {
-  const target = 'https://github.com/sweetcornna/SuperJLU-atlas/releases/tag/v2.1.0';
+  const target = 'https://github.com/wuuuuu789-cell/superjlu-air/releases/tag/v2.2.1';
+  const apkUrl = 'https://github.com/wuuuuu789-cell/superjlu-air/releases/download/v2.2.1/SuperJLU-Air-Android.apk';
   const urls: string[] = [];
   const host = fakeHost(async req => {
     urls.push(req.url);
     return { status: urls.length === 1 ? 403 : 302, url: req.url, headers: urls.length === 1 ? [] : [['location', target]], body: '' };
   });
   host.info = async () => ({ platform: 'linux', appVersion: '2.0' }) as Awaited<ReturnType<typeof host.info>>;
-  assert.deepEqual(await createUpdateModule({ host }).check(), { latest: '2.1.0', url: target, notes: '' });
-  assert.equal(urls[1], 'https://github.com/sweetcornna/SuperJLU-atlas/releases/latest');
+  assert.deepEqual(await createUpdateModule({ host }).check(), { latest: '2.2.1', url: target, notes: '', apkUrl });
+  assert.equal(urls[1], 'https://github.com/wuuuuu789-cell/superjlu-air/releases/latest');
 });

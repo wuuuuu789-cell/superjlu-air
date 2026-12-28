@@ -1,15 +1,29 @@
-name: Build Android APK
+name: Build & Release Android APK
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
+      version:
+        description: '发布版本号（如 2.2.0；留空默认 2.2.0）'
+        type: string
+        default: ''
+      publish_release:
+        description: '构建完成后自动发布到 GitHub Releases（支持手机应用内直接更新）'
+        type: boolean
+        default: false
       coexist:
         description: '使用独立包名后缀 .air（可与原版 SuperJLU 共存安装）'
         type: boolean
         default: true
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: android-air-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   android-apk:
@@ -30,17 +44,48 @@ jobs:
         with:
           packages: 'platforms;android-36 build-tools;36.0.0'
 
+      - name: Resolve version and release mode
+        id: meta
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            TAG="$GITHUB_REF_NAME"
+            PUBLISH="true"
+            COEXIST="true"
+          else
+            RAW="${{ inputs.version }}"
+            VERSION="${RAW#v}"
+            if [[ -z "$VERSION" ]]; then
+              VERSION="2.2.0"
+            fi
+            TAG="v$VERSION"
+            PUBLISH="${{ inputs.publish_release }}"
+            COEXIST="${{ inputs.coexist }}"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::非法版本号：$VERSION（请使用如 2.2.0 的 SemVer 格式）"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "coexist=$COEXIST" >> "$GITHUB_OUTPUT"
+          echo "Resolved: version=$VERSION tag=$TAG publish=$PUBLISH coexist=$COEXIST run=$GITHUB_RUN_NUMBER"
+
       - name: Build Android Release APK
         working-directory: apps/android
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          ARGS=(--no-daemon assembleRelease)
-          if [[ "${{ inputs.coexist }}" == "true" ]]; then
+          ARGS=(--no-daemon -I ../../scripts/release/android-version.gradle assembleRelease)
+          if [[ "${{ steps.meta.outputs.coexist }}" == "true" ]]; then
             ARGS+=(-PappIdSuffix=.air)
           fi
           time ./gradlew "${ARGS[@]}"
 
-      - name: Sign APK (v2/v3) for direct installation
+      - name: Sign APK (v2/v3) for direct overwrite installation
         env:
+          PUBLISH: ${{ steps.meta.outputs.publish }}
           MY_KEYSTORE_BASE64: ${{ secrets.MY_KEYSTORE_BASE64 }}
           MY_KEYSTORE_PASSWORD: ${{ secrets.MY_KEYSTORE_PASSWORD }}
           MY_KEY_ALIAS: ${{ secrets.MY_KEY_ALIAS }}
@@ -62,6 +107,10 @@ jobs:
             KEY_ALIAS="${MY_KEY_ALIAS:-superjlu}"
             KEY_PASS="${MY_KEY_PASSWORD:-$MY_KEYSTORE_PASSWORD}"
           else
+            if [[ "$PUBLISH" == "true" ]]; then
+              echo "::error::正式发布 GitHub Release 必须先配置固定签名 Secret（MY_KEYSTORE_BASE64 等），否则每次临时签名会导致手机无法覆盖更新。"
+              exit 1
+            fi
             KS_PASS="superjlu-local-sign"
             KEY_ALIAS="superjlu"
             KEY_PASS="$KS_PASS"
@@ -77,10 +126,32 @@ jobs:
             --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
             "$OUT"
           "$TOOLS/apksigner" verify --verbose "$OUT"
+          (cd dist/android && sha256sum SuperJLU-Air-Android.apk > SHA256SUMS && cat SHA256SUMS)
           ls -lh "$OUT"
 
       - uses: actions/upload-artifact@v6
         with:
           name: SuperJLU-Air-Android-APK
-          path: dist/android/SuperJLU-Air-Android.apk
+          path: |
+            dist/android/SuperJLU-Air-Android.apk
+            dist/android/SHA256SUMS
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/android/SuperJLU-Air-Android.apk dist/android/SHA256SUMS --clobber
+          else
+            PRERELEASE=()
+            if [[ "$VERSION" == *-* ]]; then PRERELEASE=(--prerelease); fi
+            gh release create "$TAG" dist/android/SuperJLU-Air-Android.apk dist/android/SHA256SUMS \
+              --title "SuperJLU Air $TAG" \
+              --generate-notes \
+              "${PRERELEASE[@]}"
+          fi

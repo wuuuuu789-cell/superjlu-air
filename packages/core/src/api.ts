@@ -135,7 +135,7 @@ export interface AppState {
   exams: Exam[]; officialGpa: OfficialGpa | null; completion: Completion | null;
   notices: NoticeItem[]; subscriptions: Subscription[];
   sync: Record<ModuleId, ModuleStatus>;
-  update: { latest: string; url: string; notes: string } | null;
+  update: { latest: string; url: string; notes: string; apkUrl?: string } | null;
   legacyLoginNeedsConfirmation?: boolean; // 旧版离线资料已导入，会话需要重新登录
   storageReset?: { reason: 'key-missing' | 'corrupt'; at: string }; // 本地存储已重置，等待用户确认
   classReminderCoveredThrough?: string | null; // 宿主实际登记的最晚提醒日期 YYYY-MM-DD

@@ -199,6 +199,9 @@ async function boot() {
     if (wantOnboard) {
       setTimeout(() => { void import('./components/DockCustomize.tsx').then(m => m.openDockCustomize(true)); }, 320);
     }
+    if (kind !== 'mock' && i.platform !== 'ios' && i.platform !== 'wechat') {
+      setTimeout(() => { const s = state.peek(); if (s && !s.demo && s.network.online && s.prefs.updateChannel !== 'off') void app.update.check().catch(() => {}); }, 4000);
+    }
   }));
   if (__SJ_DEV__) Object.assign(window, { __sj: { host, app, nav, ctx } });
 }
