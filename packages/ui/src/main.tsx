@@ -9,7 +9,7 @@ import './pages/schedule/schedule.css';
 import type { FakeSeed } from './fake/index.ts';
 import type { AppInfo, HostBridge, HostEvent } from './types.ts';
 import { detectHostKind, createHost } from './bridge/index.ts';
-import { bindApp, info, sel, state, viewport, startClock, setNowSource, ctx, onScopeChange, navMode } from './app/context.ts';
+import { bindApp, info, sel, state, viewport, startClock, setNowSource, ctx, onScopeChange, navMode, loadVpnBannerDismissed, loadGlassMode, setGlassMode, type GlassMode } from './app/context.ts';
 import { startTheme, systemScheme } from './app/theme.ts';
 import { startKeys, runCommand } from './app/keys.ts';
 import { SYNC_TOAST } from './app/syncResult.ts';
@@ -119,8 +119,8 @@ async function boot() {
   applyPlatform(i);
   // 手机的系统级部件各按自己的设计规范（iOS = HIG，Android = Material 3，Windows = Fluent，Linux = GNOME）：只载入本平台那一份，与核心初始化并行，首帧前生效；载入失败就用共用样式
   const skin = (i.platform === 'ios' ? import('./platform/ios.ts') : i.platform === 'android' ? import('./platform/android.ts') : i.platform === 'windows' ? import('./platform/windows.ts') : i.platform === 'linux' ? import('./platform/linux.ts') : i.capabilities.includes('native-sidebar') ? import('./platform/macos.ts') : Promise.resolve(null)).then(m => m?.start(host)).catch(() => {});
-  // 字号档位、视图偏好与自定义底栏偏好与核心并行读取，首帧前生效
-  const textSizeLoaded = loadTextSize(host), viewLoaded = loadScheduleView(host), dockLoaded = loadDockPrefs(host);
+  // 字号档位、视图偏好、自定义底栏与玻璃质感偏好与核心并行读取，首帧前生效
+  const textSizeLoaded = loadTextSize(host), viewLoaded = loadScheduleView(host), dockLoaded = loadDockPrefs(host), vpnBannerLoaded = loadVpnBannerDismissed(host), glassLoaded = loadGlassMode(host);
   startTextScale();
   // 只有 mock 宿主（浏览器开发/测试）才传这些；seed/latency 是 FakeApp 专有，真实核心只认 now（多余字段被忽略）。
   // __SJ_MOCK__：packages/ui 自己的构建（npm run build/test/perf/smoke）为 true；平台发布构建（options() 默认）为 false，整段被剔除。
@@ -137,7 +137,7 @@ async function boot() {
   const { createSuperJLU } = await corePromise;
   phase = 'init';
   const app = createSuperJLU(host, opts);
-  await Promise.all([app.init(), textSizeLoaded, viewLoaded, dockLoaded, skin]);
+  await Promise.all([app.init(), textSizeLoaded, viewLoaded, dockLoaded, vpnBannerLoaded, glassLoaded, skin]);
   phase = 'render';
   bindApp(host, app);
   // UI9-1 / UI9-3：换档案（退出登录、换账号、进出演示）或换学期 → 收起属于旧档案/学期的撤销提示；换档案还收起旧同步任务的提示
@@ -170,9 +170,10 @@ async function boot() {
     // Mac 本地 Android 演示台实时控制消息（仅同源父窗体）
     addEventListener('message', e => {
       if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
-      const msg = e.data as { type?: string; tabs?: OptionalDockTab[]; theme?: 'light' | 'dark' | 'system'; tab?: string; kind?: 'grade' | 'notice' };
+      const msg = e.data as { type?: string; tabs?: OptionalDockTab[]; theme?: 'light' | 'dark' | 'system'; glass?: GlassMode; tab?: string; kind?: 'grade' | 'notice' };
       if (msg.type === 'sj-demo:dock' && Array.isArray(msg.tabs)) { setDockMiddle(host, msg.tabs); rehome(); }
       else if (msg.type === 'sj-demo:theme' && msg.theme) { void app.settings.set('theme', msg.theme); }
+      else if (msg.type === 'sj-demo:glass' && (msg.glass === 'standard' || msg.glass === 'clear')) { setGlassMode(msg.glass); }
       else if (msg.type === 'sj-demo:tab' && msg.tab) { openDeepLink('#/' + msg.tab); }
       else if (msg.type === 'sj-demo:onboarding') { void import('./components/DockCustomize.tsx').then(m => m.openDockCustomize(true)); }
       else if (msg.type === 'sj-demo:test-notify') {

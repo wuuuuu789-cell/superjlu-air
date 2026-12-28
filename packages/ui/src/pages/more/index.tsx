@@ -3,7 +3,7 @@
 // 进入本页不发任何网络请求；所有联网动作都由用户点击触发，失败只给出提示、不抛到外层。
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CampusLink, Prefs } from '../../types.ts';
-import { state, ctx, navMode, info, hasCap, today, clock, scopeOf } from '../../app/context.ts';
+import { state, ctx, navMode, info, hasCap, today, clock, scopeOf, vpnBannerDismissed, dismissVpnBanner, glassMode, setGlassMode } from '../../app/context.ts';
 import { goTab, push, pop, intent } from '../../app/nav.ts';
 import { dockMiddle, dockTabs, unpinnedDockTabs } from '../../app/dockPrefs.ts';
 import { lookupRoute } from '../../app/router.ts';
@@ -426,7 +426,7 @@ function MorePage(_: PageProps) {
     <div class="page more">
       <PageHeader title="更多" showConnection />
       {expired && <Banner kind="warn" title="登录已过期" action={{ label: '重新登录', run: () => void openLogin({ reason: 'expired' }) }}>重新登录后才能同步和使用校园服务一键登录。</Banner>}
-      {!expired && vpnExpired && <Banner kind="warn" title="WebVPN 会话已过期" action={{ label: '重连 WebVPN', run: () => void openLogin({ route: 'webvpn', reason: 'expired' }) }}>校外 WebVPN 已断开，重新连接后才能同步和访问校内服务。</Banner>}
+      {!expired && vpnExpired && !vpnBannerDismissed.value && <Banner kind="warn" title="WebVPN 会话已过期" onDismiss={() => { dismissVpnBanner(); toast('已隐藏 WebVPN 提示，可随时点顶部「需重登」重连'); }} action={{ label: '重连 WebVPN', run: () => void openLogin({ route: 'webvpn', reason: 'expired' }) }}>可左右划掉不再提示，随时点顶部「需重登」重连。</Banner>}
       {!st.network.online && <Banner kind="offline" title="当前离线">校园服务、检测连接和检查更新需要联网；其余设置照常可用。</Banner>}
       <AccountCard />
       {mobile && <MoreTiles />}
@@ -447,6 +447,9 @@ function MorePage(_: PageProps) {
         </div>
         <div class="row row-pad">
           <Segmented label="字号" value={textSize.value} onChange={setTextSize} options={TEXT_SIZES.map(s => ({ value: s.id, label: s.label }))} />
+        </div>
+        <div class="row row-pad">
+          <Segmented label="玻璃质感" value={glassMode.value} onChange={setGlassMode} options={[{ value: 'standard', label: '标准玻璃' }, { value: 'clear', label: '通透玻璃' }]} />
         </div>
         {hasCap('schedule-notifications') && (
           <ListRow id="more-reminder" icon="clock" title="上课提醒" value={reminderLabel(st.prefs.classReminderMinutes)} subtitle={reminderCoverage(st.prefs.classReminderMinutes, st.classReminderCoveredThrough)} chevron onClick={() => void pickReminder(document.getElementById('more-reminder'))} />

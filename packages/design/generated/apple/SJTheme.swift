@@ -88,18 +88,18 @@ public enum SJColor {
     public static let glassBorder = SJDynamic(light: SJRGBA(0x0F172A, alpha: 0.071), dark: SJRGBA(0xFFFFFF, alpha: 0.071))
     /// 课程色板（键 c0…c11 与 WidgetSnapshot.sessions[].color 对应）。
     public static let course: [SJCourseColor] = [
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xE2EEFF), dark: SJRGBA(0x203653)), ink: SJDynamic(light: SJRGBA(0x183D6B), dark: SJRGBA(0xD7E8FE)), bar: SJDynamic(light: SJRGBA(0x4087DE), dark: SJRGBA(0x7AB4FE))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xFEE8DE), dark: SJRGBA(0x4E2B1B)), ink: SJDynamic(light: SJRGBA(0x622B0D), dark: SJRGBA(0xFFDED0)), bar: SJDynamic(light: SJRGBA(0xCD632D), dark: SJRGBA(0xF2966C))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xD6F5E7), dark: SJRGBA(0x113F2E)), ink: SJDynamic(light: SJRGBA(0x004933), dark: SJRGBA(0xCCF0DF)), bar: SJDynamic(light: SJRGBA(0x029E72), dark: SJRGBA(0x55CA9D))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xF7E6FF), dark: SJRGBA(0x412C4A)), ink: SJDynamic(light: SJRGBA(0x4F2C5D), dark: SJRGBA(0xF2DEFB)), bar: SJDynamic(light: SJRGBA(0xA867C3), dark: SJRGBA(0xCF98E8))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xF0EFD2), dark: SJRGBA(0x3A370F)), ink: SJDynamic(light: SJRGBA(0x433F01), dark: SJRGBA(0xEAE9C6)), bar: SJDynamic(light: SJRGBA(0x928A07), dark: SJRGBA(0xBDB54E))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xFEE6E7), dark: SJRGBA(0x4F282C)), ink: SJDynamic(light: SJRGBA(0x64262E), dark: SJRGBA(0xFEDDDE)), bar: SJDynamic(light: SJRGBA(0xD05A69), dark: SJRGBA(0xF68F97))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xD1F5F5), dark: SJRGBA(0x013E3E)), ink: SJDynamic(light: SJRGBA(0x004747), dark: SJRGBA(0xC5F0EF)), bar: SJDynamic(light: SJRGBA(0x009A9A), dark: SJRGBA(0x21C9CA))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xFCEAD1), dark: SJRGBA(0x47310E)), ink: SJDynamic(light: SJRGBA(0x543600), dark: SJRGBA(0xF8E3C6)), bar: SJDynamic(light: SJRGBA(0xB37903), dark: SJRGBA(0xDFA54D))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xEAEBFE), dark: SJRGBA(0x323152)), ink: SJDynamic(light: SJRGBA(0x39346A), dark: SJRGBA(0xE3E3FF)), bar: SJDynamic(light: SJRGBA(0x7F76DC), dark: SJRGBA(0xA9A5FD))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xE2F3DA), dark: SJRGBA(0x283C1D)), ink: SJDynamic(light: SJRGBA(0x274710), dark: SJRGBA(0xDAEED0)), bar: SJDynamic(light: SJRGBA(0x5C9932), dark: SJRGBA(0x8EC370))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xFFE4F2), dark: SJRGBA(0x4A293C)), ink: SJDynamic(light: SJRGBA(0x5D2748), dark: SJRGBA(0xFEDBED)), bar: SJDynamic(light: SJRGBA(0xC35C9B), dark: SJRGBA(0xE990C3))),
-        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xD6F2FE), dark: SJRGBA(0x083B4C)), ink: SJDynamic(light: SJRGBA(0x004458), dark: SJRGBA(0xC7EDFD)), bar: SJDynamic(light: SJRGBA(0x0994BA), dark: SJRGBA(0x41C1ED)))
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xE6F0FF), dark: SJRGBA(0x1D324D)), ink: SJDynamic(light: SJRGBA(0x103566), dark: SJRGBA(0xDCEBFF)), bar: SJDynamic(light: SJRGBA(0x3478F6), dark: SJRGBA(0x6EAEFF))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xFCECE4), dark: SJRGBA(0x48291B)), ink: SJDynamic(light: SJRGBA(0x5A240A), dark: SJRGBA(0xFFE0D2)), bar: SJDynamic(light: SJRGBA(0xD26335), dark: SJRGBA(0xEE956B))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xDFF3EA), dark: SJRGBA(0x123B2D)), ink: SJDynamic(light: SJRGBA(0x074230), dark: SJRGBA(0xD0F3E2)), bar: SJDynamic(light: SJRGBA(0x14946E), dark: SJRGBA(0x52C79B))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xF3E8FA), dark: SJRGBA(0x3B2846)), ink: SJDynamic(light: SJRGBA(0x442155), dark: SJRGBA(0xF4E2FC)), bar: SJDynamic(light: SJRGBA(0x9A5EC0), dark: SJRGBA(0xCA94E6))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xECF2DC), dark: SJRGBA(0x2B3619)), ink: SJDynamic(light: SJRGBA(0x2C410D), dark: SJRGBA(0xE3EFC9)), bar: SJDynamic(light: SJRGBA(0x758E2B), dark: SJRGBA(0xA4BE5B))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xFCE9EC), dark: SJRGBA(0x4A262B)), ink: SJDynamic(light: SJRGBA(0x5B1E2A), dark: SJRGBA(0xFFE0E2)), bar: SJDynamic(light: SJRGBA(0xD0556B), dark: SJRGBA(0xF28B95))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xDEF1F2), dark: SJRGBA(0x0F3A3D)), ink: SJDynamic(light: SJRGBA(0x064044), dark: SJRGBA(0xCBF1F2)), bar: SJDynamic(light: SJRGBA(0x148E96), dark: SJRGBA(0x36C4C7))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xFCF0D8), dark: SJRGBA(0x422F13)), ink: SJDynamic(light: SJRGBA(0x503100), dark: SJRGBA(0xFAE5C4)), bar: SJDynamic(light: SJRGBA(0xBD7C0C), dark: SJRGBA(0xE0A54B))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xECEEFF), dark: SJRGBA(0x2E2E4E)), ink: SJDynamic(light: SJRGBA(0x2B2660), dark: SJRGBA(0xE5E6FF)), bar: SJDynamic(light: SJRGBA(0x6A64D4), dark: SJRGBA(0xA4A0FC))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xE1F2E4), dark: SJRGBA(0x1B3A23)), ink: SJDynamic(light: SJRGBA(0x154220), dark: SJRGBA(0xD5F0D9)), bar: SJDynamic(light: SJRGBA(0x32924B), dark: SJRGBA(0x7BC66B))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xF8E7F1), dark: SJRGBA(0x46273A)), ink: SJDynamic(light: SJRGBA(0x541E40), dark: SJRGBA(0xFFDEEF)), bar: SJDynamic(light: SJRGBA(0xBA5592), dark: SJRGBA(0xE48CC0))),
+        SJCourseColor(bg: SJDynamic(light: SJRGBA(0xE0F1FC), dark: SJRGBA(0x113749)), ink: SJDynamic(light: SJRGBA(0x093C56), dark: SJRGBA(0xCDEEFD)), bar: SJDynamic(light: SJRGBA(0x168BB6), dark: SJRGBA(0x49BDEA)))
     ]
     /// "c3" → 第 3 号课程色；未知键回落到 c0。
     public static func course(_ key: String) -> SJCourseColor {

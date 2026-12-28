@@ -185,6 +185,14 @@ const STUDIO_HTML = `<!doctype html>
     </div>
 
     <div class="group">
+      <div class="group-label">全局玻璃质感（实时切换）</div>
+      <div class="row cols-2">
+        <button class="ctrl on" data-glass="standard">标准玻璃</button>
+        <button class="ctrl" data-glass="clear">通透玻璃</button>
+      </div>
+    </div>
+
+    <div class="group">
       <div class="group-label">安卓机型视口</div>
       <div class="row cols-3">
         <button class="ctrl on" data-size="412x812">Pixel 8</button>
@@ -227,8 +235,9 @@ const STUDIO_HTML = `<!doctype html>
 
     <div class="group">
       <div class="group-label">数据场景</div>
-      <div class="row cols-3">
+      <div class="row cols-2">
         <button class="ctrl on" data-seed="student">丰富课表</button>
+        <button class="ctrl" data-seed="vpn">WebVPN 过期（测试划掉）</button>
         <button class="ctrl" data-seed="demo">演示模式</button>
         <button class="ctrl" data-seed="empty">空课表</button>
       </div>
@@ -290,6 +299,14 @@ const STUDIO_HTML = `<!doctype html>
     });
   });
 
+  document.querySelectorAll('[data-glass]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-glass]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      post({ type: 'sj-demo:glass', glass: btn.dataset.glass });
+    });
+  });
+
   document.querySelectorAll('[data-size]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-size]').forEach(b => b.classList.remove('on'));
@@ -318,6 +335,13 @@ const STUDIO_HTML = `<!doctype html>
       document.querySelectorAll('[data-seed]').forEach(b => b.classList.remove('on'));
       btn.classList.add('on');
       cfg.seed = btn.dataset.seed;
+      if (cfg.seed === 'vpn') {
+        try {
+          const raw = JSON.parse(sessionStorage.getItem('sj-mock-prefs') || '[]');
+          const filtered = Array.isArray(raw) ? raw.filter(([k]) => k !== 'ui-vpn-banner-dismissed') : [];
+          sessionStorage.setItem('sj-mock-prefs', JSON.stringify(filtered));
+        } catch {}
+      }
       loadPhone();
     });
   });
@@ -346,7 +370,7 @@ const STUDIO_HTML = `<!doctype html>
   }
   notifBanner.addEventListener('click', () => {
     notifBanner.classList.remove('show');
-    const m = /^superjlu:\/\/(?:tab\/)?([a-z]+)/.exec(notifLink);
+    const m = /^superjlu:\\/\\/(?:tab\\/)?([a-z]+)/.exec(notifLink);
     if (m) post({ type: 'sj-demo:tab', tab: m[1] });
   });
   window.addEventListener('message', e => {

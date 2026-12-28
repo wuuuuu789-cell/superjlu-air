@@ -1,7 +1,7 @@
 // 课表纯逻辑：node --test（Node 类型剥离直接跑 .ts）。v1 向量移植自 tests/js_swipe_widget_test.js 与 tests/js_schedule_edit_test.js。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blankSeed, clampWeek, courseKey, dragAxis, maxPeriod, nowInfo, nowLine, occupied, periodsText, placeSessions, pageDecision, timeRange, weekCount, weekDates, weekOfDate, weeksText } from '../../src/pages/schedule/logic.ts';
+import { blankSeed, clampWeek, courseKey, dragAxis, maxPeriod, nowInfo, nowLine, occupied, periodsText, placeSessions, pageDecision, shortPlace, timeRange, weekCount, weekDates, weekOfDate, weeksText } from '../../src/pages/schedule/logic.ts';
 import type { Period, Session } from '../../src/types.ts';
 import { rng } from './prng.ts';
 
@@ -152,4 +152,17 @@ test('课程色映射：键原样保留、hex 映射到最近色相、任意字�
     const hex = '#' + Math.floor(r() * 0xffffff).toString(16).padStart(6, '0');
     assert.match(courseKey(hex), /^c(\d|1[01])$/);
   }
+});
+
+test('紧凑教室名：保留教室编号或简洁楼宇前缀', () => {
+  assert.equal(shortPlace('逸夫楼A101'), 'A101');
+  assert.equal(shortPlace('经信楼D402'), 'D402');
+  assert.equal(shortPlace('前卫北区B203'), 'B203');
+  assert.equal(shortPlace('计算机楼机房3'), '机房3');
+  assert.equal(shortPlace('公教楼一区305'), '公一305');
+  assert.equal(shortPlace('公教楼二区101'), '公二101');
+  assert.equal(shortPlace('外语楼210'), '外210');
+  assert.equal(shortPlace('计算机楼301'), '计301');
+  assert.equal(shortPlace('第三教学楼204'), '三教204');
+  assert.equal(shortPlace('南岭体育馆'), '南岭体育馆');
 });

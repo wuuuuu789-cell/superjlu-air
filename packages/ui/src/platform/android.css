@@ -84,6 +84,22 @@ html[data-platform=android] .layer-menu .panel{
 :root[data-platform=android][data-theme=dark] .layer-menu .panel{
   background:linear-gradient(180deg,rgba(36,44,60,.86) 0%,rgba(20,25,36,.78) 100%);
 }
+html[data-platform=android][data-glass=clear] :is(.page-actions .ibtn,.back-btn){
+  background:linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(246,249,255,.20) 100%);
+  -webkit-backdrop-filter:blur(12px) saturate(2.2);backdrop-filter:blur(12px) saturate(2.2);
+  border-color:rgba(255,255,255,.82);
+}
+:root[data-platform=android][data-theme=dark][data-glass=clear] :is(.page-actions .ibtn,.back-btn){
+  background:linear-gradient(180deg,rgba(42,50,68,.34) 0%,rgba(22,28,40,.18) 100%);
+  border-color:rgba(255,255,255,.20);
+}
+html[data-platform=android][data-glass=clear] .layer-menu .panel{
+  background:linear-gradient(180deg,rgba(255,255,255,.64) 0%,rgba(248,251,255,.48) 100%);
+  -webkit-backdrop-filter:blur(18px) saturate(2.3);backdrop-filter:blur(18px) saturate(2.3);
+}
+:root[data-platform=android][data-theme=dark][data-glass=clear] .layer-menu .panel{
+  background:linear-gradient(180deg,rgba(36,44,60,.60) 0%,rgba(20,25,36,.46) 100%);
+}
 html[data-platform=android] .layer-menu .menu-item{min-height:44px;gap:var(--sp-3);border-radius:16px;font-size:var(--fs-body);transition:background-color 140ms,transform 180ms var(--ease-fluid)}
 html[data-platform=android] .layer-menu .menu-item:active:not(:disabled){transform:scale(.98)}
 html[data-platform=android] .layer-dialog .panel{width:min(320px,calc(100% - 48px));padding:var(--sp-5);border-radius:var(--r-sheet)}

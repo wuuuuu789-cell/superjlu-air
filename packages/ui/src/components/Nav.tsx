@@ -11,8 +11,10 @@ export interface NavItem { id: string; label: string; icon: IconName; badge?: nu
 /** 红点只是视觉提示：读屏用户靠紧跟在名称后面的隐藏文字知道有新内容（WCAG 1.1.1 / 4.1.2）。 */
 const badgeText = (it: NavItem) => (it.badge ? <span class="vh">，{it.badgeLabel ?? '有新内容'}</span> : null);
 
-const LENS_SPRING = { response: 0.34, damping: 0.72 };
-const LENS_SETTLE = { response: 0.3, damping: 0.76 };
+// 双弹簧头尾异步形变：前端迅捷、尾端液态滞后，切换中段明显拉丝流动，落位带果冻回弹
+const LENS_LEAD = { response: 0.21, damping: 0.62 };
+const LENS_TRAIL = { response: 0.50, damping: 0.70 };
+const LENS_SETTLE = { response: 0.26, damping: 0.66 };
 
 export function TabBar({ items, active, onSelect }: { items: NavItem[]; active: string; onSelect(id: string): void; onAsk?: () => void }) {
   const barRef = useRef<HTMLElement>(null);
@@ -39,13 +41,22 @@ export function TabBar({ items, active, onSelect }: { items: NavItem[]; active: 
 
   const stopAnim = () => {
     if (animRef.current) { animRef.current.cancel(); animRef.current = null; }
+    if (barRef.current) delete barRef.current.dataset.flowing;
   };
 
-  const paintLens = (x: number, sx = 1, sy = 1) => {
+  const syncGlowX = (x: number) => {
+    const bar = barRef.current, w = bar ? bar.clientWidth : 0;
+    if (!bar || w <= 0) return;
+    const cx = posRef.current.pad + x + posRef.current.slotW * 0.5;
+    bar.style.setProperty('--lx', `${Math.max(4, Math.min(96, (cx / w) * 100)).toFixed(1)}%`);
+  };
+
+  const paintLens = (x: number, sx = 1, sy = 1, skew = 0) => {
     const lens = lensRef.current;
     if (!lens) return;
     posRef.current.x = x;
-    lens.style.transform = `translate3d(${x.toFixed(2)}px,0,0) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+    syncGlowX(x);
+    lens.style.transform = `translate3d(${x.toFixed(2)}px,0,0) scale(${sx.toFixed(4)},${sy.toFixed(4)})${skew ? ` skewX(${skew.toFixed(2)}deg)` : ''}`;
   };
 
   const triggerPulse = (id: string) => {
@@ -72,42 +83,58 @@ export function TabBar({ items, active, onSelect }: { items: NavItem[]; active: 
     }
     const dist = Math.abs(toX - fromX);
     if (dist < 1 && Math.abs(vx) < 20 && Math.abs(fromScale - 1) < 0.01) {
-      // 点击当前已选中的 tab：原位液态水滴轻弹与折射高光
+      // 点击当前已选中的 tab：原位液态果冻轻弹与折射高光
       const frames: Keyframe[] = [
         { transform: `translate3d(${toX.toFixed(2)}px,0,0) scale(1,1)` },
-        { transform: `translate3d(${toX.toFixed(2)}px,0,0) scale(0.93,0.92)`, offset: 0.22 },
-        { transform: `translate3d(${toX.toFixed(2)}px,0,0) scale(1.06,1.04)`, offset: 0.58 },
-        { transform: `translate3d(${toX.toFixed(2)}px,0,0) scale(0.99,0.995)`, offset: 0.82 },
+        { transform: `translate3d(${toX.toFixed(2)}px,0,0) scale(0.89,1.10)`, offset: 0.2 },
+        { transform: `translate3d(${toX.toFixed(2)}px,0,0) scale(1.10,0.92)`, offset: 0.52 },
+        { transform: `translate3d(${toX.toFixed(2)}px,0,0) scale(0.97,1.03)`, offset: 0.78 },
         { transform: `translate3d(${toX.toFixed(2)}px,0,0) scale(1,1)` },
       ];
-      const anim = lens.animate(frames, { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      if (barRef.current) barRef.current.dataset.flowing = '1';
+      const anim = lens.animate(frames, { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       animRef.current = anim;
-      anim.onfinish = () => { if (animRef.current === anim) { animRef.current = null; paintLens(toX, 1, 1); } };
+      anim.onfinish = () => { if (animRef.current === anim) { animRef.current = null; if (barRef.current) delete barRef.current.dataset.flowing; paintLens(toX, 1, 1); } };
       return;
     }
-    const sp = fromScale > 1.01 ? LENS_SETTLE : LENS_SPRING;
-    const fx = solve(sp, fromX - toX, vx);
-    const fs = solve({ response: 0.28, damping: 0.7 }, fromScale - 1, 0);
+    const fromScrub = fromScale > 1.01;
+    const fLead = solve(fromScrub ? LENS_SETTLE : LENS_LEAD, fromX - toX, vx);
+    const fTrail = solve(LENS_TRAIL, fromX - toX, vx * 0.42);
+    const fs = solve({ response: 0.26, damping: 0.62 }, fromScale - 1, 0);
     const step = 1 / 60;
     const frames: Keyframe[] = [];
+    const spanGain = dist <= slotW * 1.25 ? 1.55 : dist <= slotW * 2.25 ? 1.05 : 0.78;
+    const dir = toX >= fromX ? 1 : -1;
     let T = 0;
-    for (; T < 1.1; T += step) {
-      const [dx, dvx] = fx(T);
+    for (; T < 1.15; T += step) {
+      const [dL, vL] = fLead(T);
+      const [dT, vT] = fTrail(T);
       const [ds, dvs] = fs(T);
-      const x = toX + dx;
-      const speedNorm = Math.min(1, Math.abs(dvx) / 1500);
-      const stretch = speedNorm * 0.16;
-      const sx = Math.max(0.88, (1 + ds) * (1 + stretch));
-      const sy = Math.max(0.88, (1 + ds) * (1 - stretch * 0.34));
-      frames.push({ transform: `translate3d(${x.toFixed(2)}px,0,0) scale(${sx.toFixed(4)},${sy.toFixed(4)})` });
-      if (T > 0.08 && Math.abs(dx) < 0.35 && Math.abs(dvx) < 6 && Math.abs(ds) < 0.003 && Math.abs(dvs) < 0.04) break;
+      const xL = toX + dL, xT = toX + dT;
+      const x = (xL + xT) * 0.5;
+      const bridge = Math.min(0.92, (Math.abs(xL - xT) / slotW) * spanGain);
+      const vMean = (vL + vT) * 0.5;
+      const velStretch = Math.min(0.22, (Math.abs(vMean) / 1300) * 0.2);
+      // 落位瞬间尾端撞击产生柔和表面张力果冻回弹（先纵胀横缩，再微弹归位）
+      const nearEnd = T > 0.14 && Math.abs(dL) < slotW * 0.22;
+      const jelly = nearEnd ? -Math.sin((T - 0.14) * 26) * Math.exp(-(T - 0.14) * 9.5) * 0.1 : 0;
+      const sx = Math.max(0.87, (1 + ds) * (1 + bridge + velStretch + jelly));
+      const sy = Math.max(0.77, Math.min(1.12, (1 + ds) / Math.pow(sx, 0.44)));
+      const skew = Math.max(-10, Math.min(10, -(vMean / 1200) * 8.5));
+      frames.push({ transform: `translate3d(${x.toFixed(2)}px,0,0) scale(${sx.toFixed(4)},${sy.toFixed(4)}) skewX(${skew.toFixed(2)}deg)` });
+      if (T > 0.18 && Math.abs(dL) < 0.35 && Math.abs(dT) < 0.35 && Math.abs(vL) < 6 && Math.abs(vT) < 6 && Math.abs(ds) < 0.003 && Math.abs(dvs) < 0.04 && Math.abs(jelly) < 0.004) break;
     }
-    frames.push({ transform: `translate3d(${toX.toFixed(2)}px,0,0) scale(1,1)` });
-    const anim = lens.animate(frames, { duration: Math.max(120, T * 1000), easing: 'linear', fill: 'forwards' });
+    frames.push({ transform: `translate3d(${toX.toFixed(2)}px,0,0) scale(1,1) skewX(0deg)` });
+    if (barRef.current) {
+      barRef.current.dataset.flowing = dir > 0 ? 'r' : 'l';
+      syncGlowX(toX);
+    }
+    const anim = lens.animate(frames, { duration: Math.max(240, T * 1000), easing: 'linear', fill: 'forwards' });
     animRef.current = anim;
     anim.onfinish = () => {
       if (animRef.current === anim) {
         animRef.current = null;
+        if (barRef.current) delete barRef.current.dataset.flowing;
         anim.cancel();
         paintLens(toX, 1, 1);
       }
@@ -186,7 +213,11 @@ export function TabBar({ items, active, onSelect }: { items: NavItem[]; active: 
     const x = raw < 0 ? rubber(raw, d.slotW) * 0.45 : raw > maxX ? maxX + rubber(raw - maxX, d.slotW) * 0.45 : raw;
     d.x = x;
     d.vt.add(x, 0, e.timeStamp);
-    paintLens(x, 1.065, 1.08);
+    const vx = d.vt.v()[0];
+    const sx = 1.09 + Math.min(0.45, Math.abs(vx) / 1400);
+    const sy = Math.max(0.84, 1.08 / Math.pow(sx, 0.44));
+    const skew = Math.max(-10, Math.min(10, -(vx / 1200) * 8.5));
+    paintLens(x, sx, sy, skew);
     const nextHover = Math.max(0, Math.min(items.length - 1, Math.floor((e.clientX - d.rect.left - d.pad) / d.slotW)));
     if (nextHover !== d.hoverIdx) {
       d.hoverIdx = nextHover;

@@ -16,13 +16,31 @@ function openLoginDirect() {
   );
 }
 
-export function ConnectionPill({ always = false }: { always?: boolean }) {
+export function ConnectionPill({ always = false, inline = false, hideNormal = false }: { always?: boolean; inline?: boolean; hideNormal?: boolean }) {
   const st = state.value;
   if (st.demo) return null;
   const route = st.prefs.route;
   const offline = !st.network.online;
   const expired = !!st.account && (st.session.jwxt === 'expired' || (route === 'webvpn' && st.session.vpn === 'expired'));
+  const normal = !!st.account && !offline && !expired;
 
+  if (inline) {
+    if (!always || !normal) return null;
+    const tone = route === 'webvpn' ? 'conn-vpn' : 'conn-ok';
+    const text = route === 'webvpn' ? 'VPN' : '校内';
+    const label = `当前${route === 'webvpn' ? '校外 WebVPN' : '校园网直连'}，点按切换或重新登录`;
+    return (
+      <>
+        <span aria-hidden="true"> · </span>
+        <button type="button" class={'conn-pill conn-inline ' + tone} aria-haspopup="dialog" aria-label={label} onClick={openConn}>
+          <span class="conn-dot" aria-hidden="true" />
+          <span>{text}</span>
+        </button>
+      </>
+    );
+  }
+
+  if (hideNormal && normal) return null;
   if (!always && !expired) return null;
 
   if (!st.account) {

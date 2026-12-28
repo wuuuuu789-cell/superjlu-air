@@ -112,8 +112,37 @@ test('Android：居中液态玻璃底栏（无右下角误触圆钮）+ 顶部�
   await page.locator('.tab', { hasText: '更多' }).tap();
   await page.locator('.page.more .row-chev').first().waitFor();
   assert.equal(await page.locator('.page.more .row-chev').first().isVisible(), true, 'Apple 风格设置列表保留右箭头');
+  // 切换全局玻璃质感为「通透玻璃」并验证持久化
+  await page.getByRole('radio', { name: '通透玻璃' }).tap();
+  await page.waitForFunction(() => document.documentElement.dataset.glass === 'clear');
   await page.locator('.account-card .account-row').tap();
   assert.equal(await page.locator('.account-page').getByRole('button', { name: /重新登录/ }).count(), 1, '账号页直接提供常驻重新登录入口');
+  await clean(diag, ctx);
+});
+
+test('Android：WebVPN 过期黄色横幅可划掉/关闭且刷新后不再提示，同时保留顶部黄色「需重登」胶囊', async () => {
+  const { page, ctx, diag } = await open(browser, srv.url, { platform: 'android', seed: 'vpn' }, VIEW.pixel);
+  const banner = page.locator('.page.schedule .banner-warn', { hasText: 'WebVPN 会话已过期' });
+  const pill = page.locator('.page.schedule .conn-pill.conn-warn');
+  await banner.waitFor();
+  assert.equal(await pill.isVisible(), true, '顶部黄色需重登按钮可见');
+  assert.match(await pill.innerText(), /需重登/);
+  await banner.locator('.banner-x').tap();
+  await banner.waitFor({ state: 'detached' });
+  assert.equal(await pill.isVisible(), true, '关闭横幅后仍保留顶部黄色需重登按钮');
+  await page.locator('.tab', { hasText: '更多' }).tap();
+  await page.locator('.page.more').waitFor();
+  assert.equal(await page.locator('.page.more .banner-warn', { hasText: 'WebVPN 会话已过期' }).count(), 0, '其他页同样不再显示 WebVPN 黄色横幅');
+  assert.equal(await page.locator('.page.more .conn-pill.conn-warn').isVisible(), true, '更多页顶部仍保留黄色需重登按钮');
+  await page.reload();
+  await page.waitForSelector('html[data-ready]');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('.page.more .banner-warn', { hasText: 'WebVPN 会话已过期' }).count(), 0, '刷新后更多页不再弹出 WebVPN 黄色横幅');
+  assert.equal(await page.locator('.page.more .conn-pill.conn-warn').isVisible(), true, '刷新后顶部黄色需重登按钮仍在');
+  await page.locator('.tab', { hasText: '课表' }).tap();
+  await page.locator('.page.schedule .course').first().waitFor();
+  assert.equal(await page.locator('.page.schedule .banner-warn', { hasText: 'WebVPN 会话已过期' }).count(), 0, '切回课表页仍不弹出 WebVPN 黄色横幅');
+  assert.equal(await page.locator('.page.schedule .conn-pill.conn-warn').isVisible(), true, '课表页顶部黄色需重登按钮仍在');
   await clean(diag, ctx);
 });
 

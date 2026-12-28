@@ -1,7 +1,7 @@
 // 课表页：周视图 / 日视图（手机）、今天高亮、正在上/下一节、翻周（按钮/快划/方向键/触控板）、空白格加课、课程详情、调课标记、空/加载/错误态。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { state, ctx, clock, today, haptic, hasCap, navMode } from '../../app/context.ts';
+import { state, ctx, clock, today, haptic, hasCap, navMode, vpnBannerDismissed, dismissVpnBanner } from '../../app/context.ts';
 import { intent } from '../../app/nav.ts';
 import { registerKeys, runCommand } from '../../app/keys.ts';
 import { toast, errorText } from '../../app/toast.ts';
@@ -197,6 +197,7 @@ export default function SchedulePage({ active }: PageProps) {
   const header = (
     <PageHeader
       showConnection
+      inlineConnection={hasGrid}
       title={hasGrid ? <button type="button" class="wk-title" aria-label={`第 ${week} 周，选择周次`} onClick={pickWeek}>第 {week} 周<Icon name="chevron-down" size="sm" /></button> : '课表'}
       subtitle={hasGrid ? <>{Day ? monthDay(day) + ' ' + weekdayLabel(dow) : range}{(Day ? day === today.value : rel) && <span class={cur ? 'rel cur' : 'rel'}> · {Day ? '今天' : rel}</span>}</> : undefined}
       actions={hasGrid ? (
@@ -240,7 +241,7 @@ export default function SchedulePage({ active }: PageProps) {
   else body = (
     <div class="grid-card">
       <WeekPager week={week} total={total} ctl={pager} onCommit={w => { setFollow(w === curWeek); setWeek(w); }} render={(w, cur) => (
-        <WeekGrid week={w} dates={weekDates(termStart, w)} today={today.value} now={clock.value} sessions={weekOf(w)} periods={st.periods} maxP={maxP} highlight={cur ? highlight : null} userIds={userIds}
+        <WeekGrid week={w} dates={weekDates(termStart, w)} today={today.value} now={clock.value} sessions={weekOf(w)} periods={st.periods} maxP={maxP} highlight={cur ? highlight : null} userIds={userIds} compact={!desk}
           {...(desk ? {} : { onDay: (d: number) => { goDay((w - 1) * 7 + d); setView('day', false); } })}
           onOpen={s => openCourseDetail(s, w)} onAdd={seed => { haptic('medium'); openCourseForm({ week: w, seed }); }} />
       )} />
@@ -250,12 +251,15 @@ export default function SchedulePage({ active }: PageProps) {
 
   const jwxtExpired = !!st.account && !st.demo && st.session.jwxt === 'expired';
   const vpnExpired = !!st.account && !st.demo && st.prefs.route === 'webvpn' && st.session.vpn === 'expired';
+  const hideVpnBanner = () => { dismissVpnBanner(); toast('已隐藏 WebVPN 提示，可随时点顶部「需重登」重连'); };
+  const hideSyncVpn = sync.status === 'error' && sync.error?.code === 'need-vpn' && vpnBannerDismissed.value;
 
   return (
     <div class="page schedule" data-active={active ? '' : undefined}>
       {header}
-      {sync.status === 'error' && sync.error ? (
+      {sync.status === 'error' && sync.error && !hideSyncVpn ? (
         <Banner kind={sync.error.code === 'offline' ? 'offline' : 'warn'} title={sync.error.code === 'session-expired' ? '登录已过期' : sync.error.code === 'need-vpn' ? '需要校园网或 WebVPN' : '课表同步失败'}
+          onDismiss={sync.error.code === 'need-vpn' ? hideVpnBanner : undefined}
           action={sync.error.code === 'session-expired'
             ? { label: '重新登录', run: () => openLoginLazy({ reason: 'expired' }) }
             : sync.error.code === 'need-vpn'
@@ -263,10 +267,11 @@ export default function SchedulePage({ active }: PageProps) {
               : st.account ? { label: '重试', run: () => { app.sync.module('schedule').catch(e => toast(errorText(e), { kind: 'error' })); } } : undefined}>
           {sync.error.code === 'session-expired' ? sync.error.message.replace(/^登录已过期[，。；:\s]*/, '') || '当前显示上次同步的课表' : sync.error.message}
         </Banner>
-      ) : (jwxtExpired || vpnExpired) && (
+      ) : (jwxtExpired || (vpnExpired && !vpnBannerDismissed.value)) && (
         <Banner kind="warn" title={vpnExpired && !jwxtExpired ? 'WebVPN 会话已过期' : '登录已过期'}
+          onDismiss={vpnExpired && !jwxtExpired ? hideVpnBanner : undefined}
           action={{ label: vpnExpired && !jwxtExpired ? '重连 WebVPN' : '重新登录', run: () => openLoginLazy({ route: vpnExpired ? 'webvpn' : st.prefs.route, reason: 'expired' }) }}>
-          {vpnExpired && !jwxtExpired ? '校外 WebVPN 已断开，重新连接后可继续同步；本地课表仍可离线查看。' : '教务登录已失效，点右侧按钮即可一键重新登录；本地课表仍可离线查看。'}
+          {vpnExpired && !jwxtExpired ? '可左右划掉不再提示，随时点顶部「需重登」重连。' : '教务登录已失效，点右侧按钮即可一键重新登录；本地课表仍可离线查看。'}
         </Banner>
       )}
       {sync.status === 'running' && st.slots.length > 0 && <div class="sync-line" role="status" aria-label="正在同步课表"><Progress value={null} /></div>}

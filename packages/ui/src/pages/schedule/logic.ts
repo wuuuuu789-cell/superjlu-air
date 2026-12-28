@@ -117,6 +117,23 @@ export function weeksText(input: readonly number[]): string {
   return '第' + out.join('、') + '周';
 }
 export function periodsText([a, b]: readonly [number, number]): string { return '第' + a + (b !== a ? '-' + b : '') + '节'; }
+/** 手机周课表格子里的紧凑地点：保留教室号或简洁楼宇前缀，完整地点在课程详情与日视图中展示。 */
+export function shortPlace(place: string): string {
+  const s = place.trim();
+  if (!s || s.length <= 5) return s;
+  const code = s.match(/([A-Za-z]-?\d{2,4}[A-Za-z]?)$/);
+  if (code) return code[1]!;
+  const lab = s.match(/((?:机房|实验室|语音室|画室|报告厅)\s*[A-Za-z0-9-]*)$/);
+  if (lab) return lab[1]!.replace(/\s+/g, '');
+  const zone = s.match(/^([\u4e00-\u9fa5])[^\d]*?([一二三四五六东西南北]区)\s*(\d{2,4}[A-Za-z]?)$/);
+  if (zone) return zone[1]! + zone[2]![0]! + zone[3]!;
+  const num = s.match(/^([^\d]{1,8}?)(?:教学)?楼\s*(\d{2,4}[A-Za-z]?)$/);
+  if (num) {
+    const nth = num[1]!.match(/^第([一二三四五六])/);
+    return (nth ? nth[1]! + '教' : num[1]![0]!) + num[2]!;
+  }
+  return s;
+}
 export function timeRange(periods: readonly Period[], [a, b]: readonly [number, number]): string {
   const s = periods.find(p => p.n === a), e = periods.find(p => p.n === b);
   return s && e ? `${s.start}–${e.end}` : '';

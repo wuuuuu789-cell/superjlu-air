@@ -12,7 +12,7 @@ import { addDays, diffDays, shDate, shIso, weekdayOf, hm, isoMs } from '../app/t
 import { COURSE_KEYS, widgetStrings, widgetTheme } from '../tokens.ts';
 import { builtinSchemes, computeGrades, createGradeRules, makeGrades, saveScheme as buildScheme } from '../../../core/src/grades/index.ts';
 
-export type FakeSeed = 'student' | 'demo' | 'empty' | 'loading' | 'error' | 'noterm';
+export type FakeSeed = 'student' | 'demo' | 'empty' | 'loading' | 'error' | 'noterm' | 'vpn';
 export interface FakeOptions { now?: () => Date; simulatorBase?: string; seed?: FakeSeed; latency?: number }
 
 const MODULES: ModuleId[] = ['schedule', 'grades', 'exams', 'calendar', 'periods', 'officialGpa', 'completion', 'plan', 'adjustments', 'notices'];
@@ -116,7 +116,7 @@ export function createSuperJLU(host: HostBridge, opts: FakeOptions = {}): SuperJ
   let imported: { name: string; grades: Grade[] } | null = null;
   const academicJobs = new Map<string, number>();
   const syncOk = (at: string | null): Record<ModuleId, ModuleStatus> => Object.fromEntries(MODULES.map(m => [m, { status: at ? 'ok' : 'idle', at }])) as Record<ModuleId, ModuleStatus>;
-  const has = seed === 'student' || seed === 'demo' || seed === 'error' || seed === 'noterm';
+  const has = seed === 'student' || seed === 'demo' || seed === 'error' || seed === 'noterm' || seed === 'vpn';
   const syncedAt = '2026-10-27T07:42:00';
   const initial: AppState = {
     ready: false, demo: seed === 'demo',
@@ -136,6 +136,7 @@ export function createSuperJLU(host: HostBridge, opts: FakeOptions = {}): SuperJ
     notices: [], subscriptions: has ? [{ id: 'sub1', keyword: '推免', sources: 'all', createdAt: '2026-09-10T12:00:00' }] : [],
     sync: has ? syncOk(syncedAt) : syncOk(null), update: null,
   };
+  if (seed === 'vpn') { initial.prefs = { ...initial.prefs, route: 'webvpn' }; initial.session = { ...initial.session, vpn: 'expired' }; }
   if (seed === 'error') initial.sync = { ...initial.sync, schedule: { status: 'error', at: syncedAt, error: err('session-expired', '登录已过期，显示的是上次同步的课表') } };
   if (seed === 'loading') initial.sync = Object.fromEntries(MODULES.map(m => [m, { status: 'running', at: null }])) as AppState['sync'];
   for (const [m, code] of Object.entries(knob.errors ?? {}) as [ModuleId, UserError['code']][]) {

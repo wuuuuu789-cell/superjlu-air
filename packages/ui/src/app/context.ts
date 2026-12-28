@@ -9,6 +9,33 @@ export const info = signal<AppInfo>({ platform: 'web-dev', osVersion: '', appVer
 export const state = signal<AppState>(null as unknown as AppState);
 /** 登录浮层每成功一次 +1：页面据此丢掉之前的「登录已过期」并重读（UI8-2；核心不会因为某个页面的请求过期而改 session）。 */
 export const loginDone = signal(0);
+const VPN_BANNER_KEY = 'ui-vpn-banner-dismissed';
+/** 用户划掉「WebVPN 会话已过期」黄色横幅后持久化隐藏，保留顶部黄色「需重登」胶囊。 */
+export const vpnBannerDismissed = signal(false);
+export async function loadVpnBannerDismissed(host: HostBridge): Promise<void> {
+  try { vpnBannerDismissed.value = await host.prefs.get(VPN_BANNER_KEY) === '1'; } catch { /* 默认显示 */ }
+}
+export function dismissVpnBanner() {
+  if (vpnBannerDismissed.value) return;
+  vpnBannerDismissed.value = true;
+  void ctx.host.prefs.set(VPN_BANNER_KEY, '1').catch(() => {});
+}
+export type GlassMode = 'standard' | 'clear';
+const GLASS_KEY = 'ui-glass-mode';
+export const glassMode = signal<GlassMode>('standard');
+const applyGlass = (v: GlassMode) => { if (typeof document !== 'undefined') document.documentElement.dataset.glass = v; };
+export async function loadGlassMode(host: HostBridge): Promise<void> {
+  try {
+    const v = await host.prefs.get(GLASS_KEY);
+    glassMode.value = v === 'clear' ? 'clear' : 'standard';
+  } catch { /* 默认标准 */ }
+  applyGlass(glassMode.value);
+}
+export function setGlassMode(v: GlassMode) {
+  glassMode.value = v;
+  applyGlass(v);
+  void ctx.host?.prefs.set(GLASS_KEY, v).catch(() => {});
+}
 
 /** 绑定核心：state 是不可变快照，按切片 computed 订阅（切片引用不变时不会重渲染）。 */
 export function bindApp(host: HostBridge, app: SuperJLU) {

@@ -33,8 +33,9 @@ export const DIST = join(UI, 'dist');
 // 总计 150 → 152：Android 的预测性返回与壁纸配色（platform/android，约 +0.7 KB，只有 Android 载入）。
 // 总计 152 → 153：Windows（Fluent）与 Linux（GNOME）各一份部件样式，约 +1 KB，同样只有本平台载入。
 // 液态玻璃底栏（物理弹簧水滴 + 跟手横滑）、顶部搜索与滚动渐透页头、自定义底栏偏好与首次引导：首屏 53 → 56.5 KB、总计 158 → 165 KB；
-// 新增 Android 应用内直装更新与底栏版本角标：总计 165 → 166 KB（首屏 57 KB 与真实核心启动目标 100 KB 不变）。
-export const BUDGET = { initial: 57 * 1024, total: 166 * 1024, startup: 100 * 1024, startupCeiling: 105 * 1024 };
+// 新增 Android 应用内直装更新与底栏版本角标：总计 165 → 166 KB；
+// 周课表紧凑教室名、顶栏常态连接内联、WebVPN 横幅滑动关闭持久化、底栏双弹簧水滴流动与全局两档玻璃质感：首屏 57 → 59.5 KB、总计 166 → 168.5 KB（真实核心启动目标 100 KB 不变）。
+export const BUDGET = { initial: 59.5 * 1024, total: 168.5 * 1024, startup: 100 * 1024, startupCeiling: 105 * 1024 };
 
 const args = process.argv.slice(2);
 const flag = n => args.includes('--' + n);
