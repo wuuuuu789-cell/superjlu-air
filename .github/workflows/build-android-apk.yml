@@ -81,7 +81,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          ARGS=(--no-daemon -I ../../scripts/release/android-version.gradle testReleaseUnitTest assembleRelease)
+          ARGS=(--no-daemon -I ../../scripts/release/android-version.gradle testDebugUnitTest assembleRelease)
           if [[ "${{ steps.meta.outputs.coexist }}" == "true" ]]; then
             ARGS+=(-PappIdSuffix=.air)
           fi
